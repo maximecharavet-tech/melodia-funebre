@@ -9,7 +9,7 @@ La famille de la personne disparue répond chez elle, sur son téléphone, une q
   - il est valable 30 jours et révocable ;
   - le serveur n'en garde que l'empreinte salée.
 
-  La famille ouvre le lien `https://melodia-funebre.fr/q/#<code>` (le code est dans le fragment : il ne part jamais au serveur ni dans ses journaux ; l'ancien format `/q/<code>` reste accepté), scanne le QR ou tape le code. Le lien ouvre directement l'appli si elle est installée (liens universels et App Links), sinon la version web.
+  La famille ouvre le lien `https://melodia-funebre.fr/q/f#<code>` (le code est dans le fragment : il ne part jamais au serveur ni dans ses journaux ; `/q/f` est servi sans redirection, alors que Vercel redirige `/q/` vers `/q` ; les formats `/q/#<code>` et `/q/<code>` restent acceptés), scanne le QR ou tape le code. Le lien ouvre directement l'appli si elle est installée (liens universels et App Links), sinon la version web.
 - **Rien ne se perd.** Chaque frappe est gardée sur l'appareil (Preferences en natif, `localStorage` sur le web). L'envoi vers `POST /api/pro/famille` part tout seul :
   - après une pause de saisie ;
   - à chaque écran ;
@@ -18,14 +18,15 @@ La famille de la personne disparue répond chez elle, sur son téléphone, une q
   - toutes les 30 s s'il reste quelque chose à envoyer.
 
   Hors ligne, « Transmettre » attend le réseau et repart tout seul.
-- **Champ par champ.** L'appli n'envoie que les réponses modifiées ; le serveur les pose une à une et renvoie l'état du dossier. Deux proches sur deux téléphones, ou le conseiller qui corrige un prénom, ne s'écrasent pas. Chaque sauvegarde fait monter la version : la console qui a lu une version plus ancienne est arrêtée et propose de recharger, au lieu d'écraser la famille. Le serveur n'accepte que les clés et types du questionnaire (`lib/pro/famille-champs.json`, tiré de `q/schema.mjs` par `node scripts/famille-champs.mjs`) ; une valeur hors type est ignorée, elle n'efface jamais une réponse.
-- **Version web hors ligne.** Sur le web, un service worker limité à `/q/` (`q/sw.js`, réseau d'abord) permet de rouvrir la page sans réseau ; il ne sert jamais l'API et n'est pas embarqué dans les applis.
+- **Champ par champ.** L'appli n'envoie que les réponses modifiées ; le serveur les pose une à une et renvoie l'état du dossier. Deux proches sur deux téléphones, ou le conseiller qui corrige un prénom, ne s'écrasent pas. Chaque sauvegarde fait monter la version : la console qui a lu une version plus ancienne est arrêtée et propose de recharger, au lieu d'écraser la famille. Le serveur n'accepte que les clés et types du questionnaire (`lib/pro/famille-champs.json`, tiré de `q/schema.mjs` par `node scripts/famille-champs.mjs`) ; une valeur hors type est ignorée, elle n'efface jamais une réponse, et le serveur la nomme (`refuses`) : l'appli affiche « Non enregistré » au lieu de « Enregistré ». Si une écriture du dossier manque une fois, la version repart de la dernière ligne : ni la famille ni la console ne restent bloquées. Le conseiller qui tombe sur une nouvelle réponse de la famille ne perd pas sa saisie : elle est mise de côté, et il choisit après rechargement.
+- **Version web hors ligne.** Sur le web, un service worker limité à `/q/` (`q/sw.js`, réseau d'abord) permet de rouvrir la page sans réseau ; il ne sert jamais l'API et n'est pas embarqué dans les applis. La page se recharge toujours depuis `/q/f`, dans sa portée ; une réponse redirigée n'est jamais rangée.
+- **Texte agrandi.** La taille du texte suit le réglage du téléphone (Dynamic Type sur iPhone, taille de police sur Android), jusqu'à 200 % : l'échelle « douce ou entraînante » passe en liste, la barre du bas et l'en-tête vont à la ligne, et quand la tête et la barre prendraient plus du tiers de l'écran (texte très grand, paysage), elles suivent la page au lieu de cacher la question.
 - **Logo de l'agence.** Si l'agence a déposé un logo (et n'a pas coupé le cobranding), il s'affiche sur l'écran d'accueil du questionnaire, par un lien signé d'une heure.
 - **Démonstration.** Tapez le code `DEMO`, ou ouvrez `/q/?demo=1`. C'est le code à donner à l'équipe de relecture d'Apple et de Google : il ne touche aucun dossier réel et l'écran porte la mention « Démonstration ».
 
 ## Tester
 
-Parcours de bout en bout dans Chromium, contre la vraie route `/api/pro/famille` sur un dépôt en mémoire (aucun réseau, aucune base) : saisie, hors ligne puis retour du réseau, reprise, deux appareils, lien révoqué, démonstration, réouverture hors ligne. Aussi lancé par la CI (job « Web »).
+Parcours de bout en bout dans Chromium, contre la vraie route `/api/pro/famille` sur un dépôt en mémoire (aucun réseau, aucune base) : saisie, hors ligne puis retour du réseau, reprise, deux appareils, lien révoqué, démonstration, réouverture hors ligne, anciens formats de lien. Le banc imite les redirections de Vercel (`/q/` et `/q/index.html` vers `/q`). Aussi lancé par la CI (job « Web »).
 
 ```bash
 npm run e2e
@@ -67,7 +68,7 @@ La CI (`.github/workflows/questionnaire-applis.yml`) joue les parcours de bout e
 
 ## Ce qu'il reste à faire de votre côté (Maxime)
 
-1. **Base de données.** Appliquer `supabase/migrations/20261216_15_liens_famille.sql`, qui crée la table `pro_liens_famille` (avec la colonne `modifie_le` ; si une première version du fichier a déjà été appliquée, la relancer l'ajoute).
+1. **Base de données.** Appliquer `supabase/migrations/20261216_15_liens_famille.sql` (table `pro_liens_famille`), puis `20261217_16_liens_famille_modifie.sql` (colonne `modifie_le`, date de la dernière réponse de la famille). Les deux sont additives et rejouables.
    Tant que le Team ID et l'empreinte Play ci-dessous manquent, les liens ouvrent la version web au lieu de l'appli : tout marche, simplement pas dans l'appli.
 2. **Variables Vercel.** `PRO_EMPREINTE_SEL` est déjà utilisée par la console. L'e-mail « questionnaire reçu » part avec `RESEND_API_KEY` et `COURRIER_FROM`, comme les autres e-mails du site.
 3. **Apple** (compte Apple Developer, organisation, 99 USD par an) :

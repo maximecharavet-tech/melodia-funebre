@@ -42,7 +42,10 @@ export async function demarrer() {
       return;
     }
     let p = decodeURIComponent(u.pathname);
-    if (p === '/q/' || p === '/q' || /^\/q\/[0-9A-Za-z]{5}-?[0-9A-Za-z]{5}$/.test(p)) p = '/q/index.html';
+    // Comme Vercel (trailingSlash: false, cleanUrls) : /q/ et /q/index.html redirigent vers /q.
+    if (p === '/q/' || p === '/q/index.html') { res.writeHead(308, { Location: '/q' + u.search }); res.end(); return; }
+    if (p === '/q' || p === '/q/f' || /^\/q\/[0-9A-Za-z]{5}-?[0-9A-Za-z]{5}$/.test(p)) p = '/q/index.html';
+    else if (p.endsWith('.html')) { res.writeHead(404); res.end(); return; }
     if (!p.startsWith('/q/')) { res.writeHead(404); res.end(); return; }
     const f = path.join(RACINE, p);
     if (!f.startsWith(path.join(RACINE, 'q')) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }

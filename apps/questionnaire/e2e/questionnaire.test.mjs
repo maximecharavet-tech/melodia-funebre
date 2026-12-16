@@ -26,7 +26,7 @@ async function ouvrirPage(banc, { adresse } = {}) {
   page.on('pageerror', (e) => erreurs.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); });
   page.on('dialog', (d) => d.accept());
-  await page.goto(banc.url + (adresse || '/q/#' + banc.code));
+  await page.goto(banc.url + (adresse || '/q/f#' + banc.code));
   return { ctx, page, erreurs };
 }
 
@@ -183,14 +183,28 @@ test('web hors ligne : la page se rouvre sans réseau, réponses comprises', { t
   const ctx = await navigateur.newContext({ ...devices['iPhone 13'], locale: 'fr-FR' });
   aFermer.push(() => ctx.close());
   const page = await ctx.newPage();
-  await page.goto(adresse + '/q/#' + banc.code);
+  await page.goto(adresse + '/q/f#' + banc.code);
   await page.waitForSelector('.bienvenue');
+  assert.equal(new URL(page.url()).pathname + new URL(page.url()).hash, '/q/f', 'le code quitte l’adresse');
   await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload(); // la page est désormais servie par le service worker
+  await page.waitForSelector('.bienvenue');
+  assert.ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'page contrôlée par le service worker');
   await section(page, 'Sa vie');
   await page.locator('input[type=text]').first().fill('Fleuriste');
   await page.waitForSelector('#etat.ok');
   await ctx.setOffline(true);
-  await page.goto(adresse + '/q/');
+  await page.goto(adresse + '/q/f');
   await page.waitForSelector('.bienvenue');
   assert.match(await page.locator('.etape', { hasText: 'Sa vie' }).innerText(), /Commencée/);
+});
+
+test('anciens liens : /q/#code (redirigé vers /q) et /q/<code> ouvrent le dossier', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  const { page } = await ouvrirPage(banc, { adresse: '/q/#' + banc.code });
+  await page.waitForSelector('.bienvenue');
+  assert.equal(new URL(page.url()).pathname, '/q/f');
+  const deux = await ouvrirPage(banc, { adresse: '/q/' + banc.code });
+  await deux.page.waitForSelector('.bienvenue');
+  assert.equal(new URL(deux.page.url()).pathname, '/q/f', 'le code ne reste ni dans l’adresse ni dans l’historique');
 });

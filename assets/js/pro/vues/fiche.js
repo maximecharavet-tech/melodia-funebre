@@ -119,8 +119,11 @@ export async function rendre(el, ctx, route) {
     const l = fiche.lien_famille;
     const actif = l && l.actif;
     let etat;
-    if (actif && l.termine_le) etat = h('p', { class: 'alerte info', role: 'status' }, 'La famille a terminé le ' + dateHeure(l.termine_le) + '. Ses réponses sont dans le questionnaire.');
-    else if (actif && l.ouvert_le) etat = h('p', { class: 'discret' }, 'Ouvert par la famille le ' + dateHeure(l.ouvert_le) + (l.derniere_utilisation ? ' · dernière réponse ' + dateHeure(l.derniere_utilisation) : '') + '. Les réponses arrivent toutes seules.');
+    const modifieApres = l && l.termine_le && l.modifie_le && new Date(l.modifie_le) > new Date(l.termine_le);
+    if (actif && l.termine_le) etat = h('p', { class: 'alerte info', role: 'status' }, 'La famille a terminé le ' + dateHeure(l.termine_le) +
+      (modifieApres ? ', puis a modifié des réponses le ' + dateHeure(l.modifie_le) + ' sans les transmettre de nouveau' : '') + '. Ses réponses sont dans le questionnaire.');
+    else if (actif && l.ouvert_le) etat = h('p', { class: 'discret' }, 'Ouvert par la famille le ' + dateHeure(l.ouvert_le) +
+      (l.modifie_le ? ' · dernière réponse ' + dateHeure(l.modifie_le) : ' · pas encore de réponse') + '. Les réponses arrivent toutes seules dans le questionnaire.');
     else if (actif) etat = h('p', { class: 'discret' }, 'Lien envoyé, pas encore ouvert. Valable jusqu’au ' + date(l.expire_le) + '.');
     else etat = h('p', { class: 'discret' }, 'La famille remplit le questionnaire chez elle, sur son téléphone, à son rythme : une question à la fois. Vous êtes prévenu dès qu’elle a terminé.');
 

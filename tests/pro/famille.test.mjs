@@ -50,7 +50,7 @@ test('agence : le code n’est montré qu’une fois et n’est stocké que par 
   const r = await lien(ctx, id);
   assert.equal(r.status, 201);
   assert.match(r.json.code, /^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/);
-  assert.equal(r.json.url, 'https://melodia-funebre.fr/q/#' + r.json.code, 'code dans le fragment, jamais dans le chemin');
+  assert.equal(r.json.url, 'https://melodia-funebre.fr/q/f#' + r.json.code, 'code dans le fragment, jamais dans le chemin ; /q/f sans redirection');
   assert.ok(Date.parse(r.json.expire_le) > Date.now() - 365 * 86_400_000, 'date d’expiration rendue à l’agence');
   const lignes = ctx.depot.tables.pro_liens_famille;
   assert.equal(lignes.length, 1);
@@ -258,4 +258,58 @@ test('famille : « Transmettre » deux fois en même temps ne prévient qu’une
   await appel(ctx, { action: 'terminer', code });
   assert.equal(prevenus.length, 2);
   assert.equal(prevenus[1].miseAJour, true);
+});
+
+test('famille : une écriture du dossier manquée ne bloque ni la famille ni la console', async () => {
+  const ctx = ctxAvec();
+  const id = await creerDossier(ctx, 'jeton-a', undefined, questionnaireComplet());
+  const { code } = (await lien(ctx, id)).json;
+  const d = ctx.depot.tables.pro_dossiers.find((x) => x.id === id);
+  const r1 = await appel(ctx, { action: 'enregistrer', code, touches: ['vie.metier'], donnees: { vie: { metier: 'marin' } } });
+  // Panne simulée : la ligne est écrite, pas le numéro du dossier.
+  d.questionnaire_version = r1.json.version - 1;
+  ctx.avancer(20 * 60_000); // hors de la fenêtre de regroupement : nouvelle ligne
+  const r2 = await appel(ctx, { action: 'enregistrer', code, touches: ['vie.metier'], donnees: { vie: { metier: 'marin pêcheur' } } });
+  assert.equal(r2.status, 200, 'pas de 409 sans fin');
+  assert.equal(r2.json.version, r1.json.version + 1);
+  assert.equal(d.questionnaire_version, r2.json.version, 'le dossier est rattrapé');
+  // Le dossier ne recule jamais : une requête lente plus ancienne n'y change rien.
+  d.questionnaire_version = r2.json.version - 1;
+  const u = utilisateur(ctx.depot, 'jeton-a');
+  const lue = (await dossiers({ methode: 'GET', query: { id }, corps: {}, utilisateur: u }, ctx)).json.questionnaire;
+  const rc = await dossiers({ methode: 'POST', utilisateur: u, query: {}, corps: { action: 'questionnaire', id, donnees: lue.donnees, version_base: lue.version } }, ctx);
+  assert.equal(rc.status, 200, 'la console compare à la dernière ligne, celle qu’elle a lue');
+  assert.equal(rc.json.version, r2.json.version + 1);
+});
+
+test('famille : une valeur hors type est signalée (refuses), jamais « enregistrée » en silence', async () => {
+  const ctx = ctxAvec();
+  const id = await creerDossier(ctx, 'jeton-a', undefined, questionnaireComplet());
+  const { code } = (await lien(ctx, id)).json;
+  const r = await appel(ctx, { action: 'enregistrer', code, touches: ['musique.style', 'vie.traits', 'vie.metier'],
+    donnees: { musique: { style: 'Rock alternatif' }, vie: { traits: ['fidèle', 'inventé'], metier: 'marin' } } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.refuses.sort(), ['musique.style', 'vie.traits']);
+  assert.equal(r.json.donnees.vie.metier, 'marin');
+  const ok = await appel(ctx, { action: 'enregistrer', code, touches: ['vie.metier'], donnees: { vie: { metier: 'marin pêcheur' } } });
+  assert.equal(ok.json.refuses, undefined);
+});
+
+test('famille : agence non prévenue (panne passagère) → termine_le revient, le nouvel essai prévient', async () => {
+  const prevenus = [];
+  let panne = true;
+  const ctx = ctxAvec({ prevenirAgence: async (x) => { if (panne) return { ok: false, status: 502, code: 'RESEND' }; prevenus.push(x); return { ok: true }; } });
+  const id = await creerDossier(ctx, 'jeton-a', undefined, questionnaireComplet());
+  const { code } = (await lien(ctx, id)).json;
+  const r1 = await appel(ctx, { action: 'terminer', code });
+  assert.equal(r1.status, 503);
+  assert.equal(ctx.depot.tables.pro_liens_famille.find((l) => l.dossier_id === id).termine_le, null);
+  panne = false;
+  const r2 = await appel(ctx, { action: 'terminer', code });
+  assert.equal(r2.status, 200);
+  assert.equal(prevenus.length, 1);
+  // Sans service de courriel configuré : rien à réessayer, la transmission aboutit.
+  assert.equal(F.envoiPassager({ ok: false, status: 503, code: 'NOT_CONFIGURED' }), false);
+  assert.equal(F.envoiPassager({ ok: false }), false, 'adresse absente ou invalide');
+  assert.equal(F.envoiPassager({ ok: false, status: 429 }), true);
 });

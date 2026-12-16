@@ -76,13 +76,25 @@ class Api {
     }
     return this.appel('dossiers', { methode: 'POST', corps });
   }
+  /**
+   * Envoie les enregistrements faits hors ligne. Le verrou de version est
+   * gardé : si la famille a répondu entre-temps, rien n'est écrasé ; la
+   * saisie est mise de côté (« conflit-… ») et le questionnaire propose de
+   * la reprendre ou de l'abandonner.
+   */
   async viderFile() {
-    if (!navigator.onLine) return 0;
-    let n = 0;
+    if (!navigator.onLine) return { envoyes: 0, conflits: 0 };
+    let envoyes = 0, conflits = 0;
     for (const { cle, valeur } of await tout('file')) {
-      try { await this.appel('dossiers', { methode: 'POST', corps: Object.assign({}, valeur, { version_base: undefined }) }); await effacer('file', cle); n++; } catch (e) { /* on retentera */ }
+      try {
+        await this.appel('dossiers', { methode: 'POST', corps: valeur });
+        await effacer('file', cle); envoyes++;
+      } catch (e) {
+        if (e.code === 'VERSION') { await ecrire('brouillons', 'conflit-' + cle, valeur); await effacer('file', cle); conflits++; }
+        /* sinon : on retentera */
+      }
     }
-    return n;
+    return { envoyes, conflits };
   }
   changerStatut(id, vers) { return this.appel('dossiers', { methode: 'POST', corps: { action: 'statut', id, vers } }); }
   /** Code du questionnaire famille : créé (ou renouvelé) et montré une seule fois, ou désactivé. */
@@ -213,7 +225,7 @@ class Demo {
     await this.poser(e);
     return { version: v, validation: k.questionnaireValider(donnees) };
   }
-  async viderFile() { return 0; }
+  async viderFile() { return { envoyes: 0, conflits: 0 }; }
 
   /* Démonstration : le code n'ouvre que le questionnaire de démonstration (/q/?demo=1). */
   async lienFamille(id, revoquer = false) {

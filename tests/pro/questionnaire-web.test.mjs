@@ -66,11 +66,13 @@ test('page q/ : fichiers référencés présents, code jamais laissé dans l’a
   assert.match(html, /<base href="\/q\/">/);
   assert.match(html, /name="referrer" content="no-referrer"/);
   const app = fs.readFileSync(new URL('app.mjs', racine), 'utf8');
-  assert.match(app, /history\.replaceState\(null, '', base\)/);
+  assert.match(app, /history\.replaceState\(null, '', '\/q\/f'/);
   const css = fs.readFileSync(new URL('app.css', racine), 'utf8');
   for (const m of css.matchAll(/url\((assets\/[^)]+)\)/g)) assert.ok(fs.existsSync(new URL(m[1], racine)), m[1]);
   const vercel = JSON.parse(fs.readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
-  assert.ok(vercel.rewrites.some((r) => r.destination === '/q/index.html'));
+  assert.ok(vercel.rewrites.some((r) => r.source === '/q/f' && r.destination === '/q/index.html'), '/q/f : sans redirection (trailingSlash: false redirige /q/)');
+  const sansCache = (chemin) => vercel.headers.some((h) => new RegExp('^' + h.source + '$').test(chemin) && h.headers.some((x) => x.key === 'Cache-Control' && x.value === 'no-store'));
+  for (const c of ['/q', '/q/f', '/q/ABCDE-12345']) assert.ok(sansCache(c), c + ' en no-store');
 });
 
 test('serveur : la liste des champs famille suit le schéma (node scripts/famille-champs.mjs)', async () => {
@@ -93,7 +95,9 @@ test('service worker web : chaque fichier de la coquille existe, l’API n’est
   const racine = new URL('../../q/', import.meta.url);
   const sw = fs.readFileSync(new URL('sw.js', racine), 'utf8');
   const liste = JSON.parse(sw.match(/const COQUILLE = (\[[\s\S]*?\]);/)[1].replace(/'/g, '"'));
-  for (const f of liste) if (f !== './') assert.ok(fs.existsSync(new URL(f.split('?')[0], racine)), f);
+  for (const f of liste) if (f !== 'f') assert.ok(fs.existsSync(new URL(f.split('?')[0], racine)), f);
+  assert.ok(liste.includes('f') && !liste.includes('./') && !liste.includes('index.html'), 'la page est rangée depuis /q/f (les autres adresses redirigent)');
+  assert.match(sw, /!r\.redirected/, 'une réponse redirigée n’est jamais rangée');
   assert.match(sw, /url\.pathname\.startsWith\(portee\.pathname\)/, 'limité à /q/ (l’API /api/ en est exclue)');
   assert.match(sw, /req\.method !== 'GET'/);
 });

@@ -40,19 +40,39 @@ export async function rendre(el, ctx, route) {
     if (f.questionnaire) { q = Object.assign(vierge(), f.questionnaire.donnees); version = f.questionnaire.version; }
   }
   const local = await lire('brouillons', cleLocale()).catch(() => null);
+  let enConflit = id ? await lire('brouillons', 'conflit-' + cleLocale()).catch(() => null) : null;
   if (local && local.q && (!version || (local.version_base === version && local.modifie > 0))) q = Object.assign(vierge(), local.q);
+  else if (local && local.q && local.modifie > 0 && version && !enConflit) {
+    // Brouillon non envoyé, écrit sur une version plus ancienne : jamais jeté en silence.
+    enConflit = { donnees: local.q, raison: 'ailleurs' };
+    await ecrire('brouillons', 'conflit-' + cleLocale(), enConflit).catch(() => {});
+  }
 
   let etape = Math.min(Math.max(Number(route.params.etape) || 1, 1), 7);
   let famille = localStorage.getItem('melodia_pro_famille') === '1';
   const etat = h('span', { class: 'sauvegarde', role: 'status', 'aria-live': 'polite' }, '');
+  // Saisie hors ligne refusée parce que la famille a répondu entre-temps : rien
+  // n'a été écrasé, le conseiller choisit.
+  const horsLigne = enConflit && enConflit.donnees ? h('div', { class: 'alerte info', role: 'alert' },
+    (enConflit.raison ? 'La famille a répondu pendant que vous saisissiez.' : 'Pendant que vous étiez hors ligne, la famille a répondu.')
+      + ' Vos modifications sont gardées de côté, rien n’a été écrasé. ',
+    h('button', { class: 'btn', type: 'button', onclick: async () => {
+      q = Object.assign(vierge(), enConflit.donnees);
+      await effacer('brouillons', 'conflit-' + cleLocale()).catch(() => {});
+      horsLigne.remove(); dessiner(); sauverServeur();
+    } }, 'Garder mes modifications'), ' ',
+    h('button', { class: 'btn btn-petit', type: 'button', onclick: async () => {
+      await effacer('brouillons', 'conflit-' + cleLocale()).catch(() => {});
+      horsLigne.remove();
+    } }, 'Garder les réponses de la famille')) : null;
   const conflit = h('div', { class: 'alerte info', role: 'alert', hidden: true },
-    'De nouvelles réponses sont arrivées (la famille remplit peut-être le questionnaire en ce moment). Rien n’a été écrasé. ',
+    'De nouvelles réponses sont arrivées (la famille remplit peut-être le questionnaire en ce moment). Rien n’a été écrasé, et vos modifications sont gardées de côté : rechargez pour choisir. ',
     h('button', { class: 'btn', type: 'button', onclick: async () => { await effacer('brouillons', cleLocale()).catch(() => {}); location.reload(); } }, 'Recharger les réponses'));
   const corps = h('div', { class: 'pile' });
   const navEtapes = h('ol', { class: 'etapes', 'aria-label': 'Étapes du questionnaire' });
   const editable = ['brouillon', 'complet'].includes(statut);
 
-  el.append(
+  el.append(...[
     h('p', { class: 'surtitre' }, id ? 'Questionnaire' : 'Nouveau dossier'),
     h('div', { class: 'rangee', style: { justifyContent: 'space-between' } },
       titre(1, 'Une vie, une', 'chanson'),
@@ -61,7 +81,7 @@ export async function rendre(el, ctx, route) {
         'Remplir avec la famille')),
     h('p', { class: 'discret interne' }, 'Chaque réponse est gardée au fil de la saisie. Rien n’est envoyé à la composition avant votre validation.'),
     editable ? null : h('div', { class: 'alerte info' }, 'Ce dossier est en composition : le questionnaire se consulte, il ne se modifie plus.'),
-    conflit, navEtapes, corps, h('div', { style: { marginTop: '1rem' } }, etat));
+    horsLigne, conflit, navEtapes, corps, h('div', { style: { marginTop: '1rem' } }, etat)].filter(Boolean)); // append(null) écrirait « null »
 
   function appliquerFamille() { el.classList.toggle('mode-famille', famille); dessiner(); }
 
@@ -89,7 +109,9 @@ export async function rendre(el, ctx, route) {
       etat.textContent = '';
       if (e.code === 'VERSION') {
         // La famille (ou un collègue) a enregistré depuis la lecture : on
-        // n'écrase rien, on propose de recharger ses réponses.
+        // n'écrase rien. La saisie du conseiller est mise de côté tout de
+        // suite (même s'il quitte la page) ; au rechargement, il choisit.
+        await ecrire('brouillons', 'conflit-' + cleLocale(), { donnees: JSON.parse(JSON.stringify(q)), raison: 'en_ligne' }).catch(() => {});
         conflit.hidden = false;
         return;
       }
@@ -371,7 +393,7 @@ export async function rendre(el, ctx, route) {
     majEtapes();
     vider(corps);
     const h2 = h('h2', { tabindex: '-1' }, h('span', { class: 'mono discret' }, etape + ' / 7 · '), t('etapes')[etape - 1]);
-    corps.append(h2, ...ETAPES[etape - 1](),
+    corps.append(h2, ...ETAPES[etape - 1]().filter(Boolean), // un bloc absent (null) n'écrit rien
       h('div', { class: 'rangee', style: { justifyContent: 'space-between', marginTop: '1.4rem' } },
         h('button', { class: 'btn', type: 'button', disabled: etape === 1, onclick: () => { etape--; dessiner(true); } }, '← ' + t('commun.precedent')),
         etape < 7 ? h('button', { class: 'btn btn-or', type: 'button', onclick: () => { etape++; dessiner(true); } }, t('commun.suivant') + ' →') : h('span')));

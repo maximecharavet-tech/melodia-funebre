@@ -43,6 +43,9 @@ let dernierPointeur = 0;
 let gen = 0;            // monte quand l'appareil change de dossier ou s'efface : les réponses en route sont ignorées
 let envois = 0;         // envois réussis : une lecture partie avant le dernier envoi est périmée
 let terminerEnCours = null;
+let bloque = false;     // le serveur a refusé une réponse : plus d'envoi avant une nouvelle modification
+let refuses = null;     // champs refusés (appli d'une autre version), et la version du serveur
+let attente409 = 1500;  // délai croissant quand une autre sauvegarde passe devant
 let ouvertureSilencieuse = null;
 let pret = false;
 let lienEnAttente = null;
@@ -162,6 +165,7 @@ function adopter(serveur) {
       if (E.touches[s.id + '.' + k] != null) continue;
       if (src[k] === undefined && vide(sec[k])) { delete sec[k]; continue; }
       if (JSON.stringify(sec[k]) === JSON.stringify(src[k])) continue;
+      if (typeof sec[k] === 'string' && sec[k].trim() === src[k]) continue; // « Marie␠ » envoyé « Marie »
       if (src[k] === undefined) delete sec[k]; else sec[k] = src[k];
       change = true;
     }
@@ -175,8 +179,15 @@ function rafraichirDoux() {
   const actif = document.activeElement;
   if (actif && app.contains(actif) && actif.matches('input, textarea')) return;
   const y = window.scrollY;
+  // Le focus (titre, puce, bouton) reste à sa place : VoiceOver et TalkBack ne la perdent pas.
+  const sel = 'h1, button, a[href], input, textarea, [tabindex]';
+  const i = actif && app.contains(actif) ? [...app.querySelectorAll(sel)].indexOf(actif) : -1;
   rendre({ doux: true });
   window.scrollTo(0, y);
+  if (i >= 0) {
+    const cible = app.querySelectorAll(sel)[i];
+    if (cible && cible.tagName === actif.tagName) cible.focus({ preventScroll: true });
+  }
 }
 
 function planifierEnvoi(ms = 4000) {
@@ -185,7 +196,7 @@ function planifierEnvoi(ms = 4000) {
 }
 
 async function envoyer({ keepalive = false } = {}) {
-  if (!E.code || !E.sale || E.perdu || !E.session || !E.session.modifiable) return !E.sale;
+  if (!E.code || !E.sale || E.perdu || bloque || !E.session || !E.session.modifiable) return !E.sale;
   if (envoiEnCours) return envoiEnCours;
   const g = gen;
   envoiEnCours = (async () => {
@@ -196,32 +207,46 @@ async function envoyer({ keepalive = false } = {}) {
     if (g !== gen) return false;
     if (r.status === 200) {
       envois++;
+      attente409 = 1500;
       E.version = r.json.version || E.version;
-      for (const [k, n] of Object.entries(pris)) if (E.touches[k] === n) delete E.touches[k];
+      // Un champ refusé reste « touché » ici : sa valeur n'est pas remplacée sans le dire.
+      const refus = Array.isArray(r.json.refuses) ? r.json.refuses.filter((k) => pris[k] != null) : [];
+      for (const [k, n] of Object.entries(pris)) if (E.touches[k] === n && !refus.includes(k)) delete E.touches[k];
       E.sale = Object.keys(E.touches).length > 0;
       if (r.json.donnees && adopter(r.json.donnees)) rafraichirDoux();
       await stock.ecrire();
+      if (refus.length) {
+        refuses = { champs: refus, serveur: r.json.donnees || null };
+        bloque = true;
+        montrerEtat('refus');
+        annoncer('Une réponse n’a pas pu être enregistrée. Modifiez-la, ou appelez votre conseiller.');
+        return false;
+      }
+      refuses = null;
       montrerEtat(E.sale ? 'local' : 'ok');
       if (E.sale) planifierEnvoi(1500);
       else if (E.aTerminer && !terminerEnCours) terminer(true);
       return !E.sale;
     }
     if (r.status === 404) { lienPerdu(); return false; }
-    if (r.status === 409 && r.json.code === 'NON_MODIFIABLE') { E.session.modifiable = false; await stock.ecrire(); aller('lecture'); return false; }
+    if (r.status === 409 && r.json.code === 'NON_MODIFIABLE') { await figer(); return false; }
     if (r.status === 400 || r.status === 413) {
+      // Même envoi, même refus : on attend une nouvelle modification (pas de message chaque minute).
+      bloque = true;
       montrerEtat('refus');
       annoncer('Une réponse n’a pas pu être enregistrée : elle est peut-être trop longue. Raccourcissez-la, ou appelez votre conseiller.');
-      planifierEnvoi(60000);
       return false;
     }
     montrerEtat('local');
-    planifierEnvoi(r.status === 429 ? 60000 : r.status === 409 ? 1500 : 15000);
+    if (r.status === 409) { planifierEnvoi(attente409); attente409 = Math.min(attente409 * 2, 60000); }
+    else planifierEnvoi(r.status === 429 ? 60000 : 15000);
     return false;
   })();
   try { return await envoiEnCours; } finally { envoiEnCours = null; }
 }
 
 function modifie(...cles) {
+  bloque = false;
   E.maj++;
   for (const c of cles) {
     E.touches[c] = E.maj;
@@ -236,9 +261,24 @@ function modifie(...cles) {
 
 /* Envoi ou transmission restés en attente : au retour du réseau, dans l'appli, toutes les 30 s. */
 function relancer() {
-  if (E.perdu || !E.code) return;
-  if (E.sale) envoyer();
+  if (E.perdu || !E.code || !E.session || !E.session.modifiable) return;
+  if (E.sale) { if (!bloque) envoyer(); }
   else if (E.aTerminer) terminer(true);
+}
+
+/* L'agence a commandé : plus d'écriture ici. On montre ce qu'elle a reçu,
+   sans réponses locales qui ne sont jamais parties, et rien ne se relance. */
+async function figer() {
+  clearTimeout(minuterieEnvoi);
+  E.session.modifiable = false;
+  E.aTerminer = false;
+  E.touches = {};
+  E.sale = false;
+  bloque = false;
+  refuses = null;
+  await stock.ecrire();
+  if (vue !== 'lecture') aller('lecture');
+  ouvrir(E.code, { silencieux: true });
 }
 
 async function ouvrir(code, { silencieux = false } = {}) {
@@ -263,6 +303,7 @@ async function lire(code, silencieux) {
         return false;
       }
       gen++;
+      bloque = false; refuses = null; attente409 = 1500;
       Object.assign(E, { donnees: serveur, touches: {}, sale: false, pos: 0, aTerminer: false, version: j.version || 0 });
     } else if (n === envois) {
       // Lue après le dernier envoi réussi : elle peut porter ce qu'un autre a écrit.
@@ -308,6 +349,21 @@ async function terminer(silencieux = false) {
 }
 
 async function transmettre(silencieux) {
+  if (bloque) {
+    if (silencieux) return;
+    if (!refuses) {
+      annoncer('Une réponse est trop longue pour être enregistrée. Raccourcissez-la avant de transmettre.');
+      return;
+    }
+    // Choix explicite de transmettre : les réponses refusées reprennent la valeur
+    // que le conseiller a déjà, et on le dit.
+    for (const k of refuses.champs) delete E.touches[k];
+    if (refuses.serveur) adopter(refuses.serveur);
+    E.sale = Object.keys(E.touches).length > 0;
+    bloque = false;
+    refuses = null;
+    annoncer('Une réponse n’a pas pu être enregistrée : votre conseiller garde la précédente.');
+  }
   if (!silencieux) { const b = document.querySelector('[data-transmettre]'); if (b) { b.disabled = true; b.textContent = 'Transmission…'; } }
   E.aTerminer = true;
   await stock.ecrire();
@@ -330,8 +386,8 @@ async function transmettre(silencieux) {
     reussite();
     if (!silencieux || vue === 'attente' || vue === 'recap') aller('merci');
     else annoncer('Vos réponses ont été transmises à votre conseiller.');
-  } else if (r.status === 404) lienPerdu();
-  else if (r.status === 409 && r.json.code === 'NON_MODIFIABLE') { E.session.modifiable = false; await stock.ecrire(); aller('lecture'); }
+  } else if (r.status === 404) { E.aTerminer = false; lienPerdu(); }
+  else if (r.status === 409 && r.json.code === 'NON_MODIFIABLE') await figer();
   else if (!silencieux) aller('attente');
 }
 
@@ -384,6 +440,7 @@ function rendre({ doux = false } = {}) {
   app.replaceChildren();
   const ecrans = { accueil: vAccueil, bienvenue: vBienvenue, parcours: vParcours, recap: vRecap, merci: vMerci, lecture: vLecture, perdu: vPerdu, attente: vAttente, confidentialite: vConfidentialite };
   (ecrans[vue] || vAccueil)();
+  epingles();
   if (doux) return;
   window.scrollTo(0, 0);
   const titre = app.querySelector('h1');
@@ -812,12 +869,22 @@ async function oublier() {
   if (E.sale && !E.perdu) await envoyer();
   if (E.sale && !confirm('Certaines réponses n’ont pas encore été envoyées. Les effacer quand même ?')) return;
   gen++; // une lecture ou un envoi encore en route ne réécrit plus rien
+  bloque = false; refuses = null; attente409 = 1500;
   clearTimeout(minuterieEnvoi);
   clearTimeout(minuterieLocal);
   await stock.effacer();
   Object.assign(E, { code: null, session: null, donnees: {}, touches: {}, version: 0, pos: 0, sale: false, maj: 0, termine: false, aTerminer: false, demo: false, perdu: false });
   aller('accueil');
 }
+
+/* Texte agrandi ou écran bas : quand la tête et la barre épinglées prendraient plus
+   du tiers de la hauteur, elles suivent la page au lieu de cacher la question. */
+function epingles() {
+  const t = app.querySelector('.tete'), b = app.querySelector('.barre');
+  const haut = (t ? t.offsetHeight : 0) + (b ? b.offsetHeight : 0);
+  document.documentElement.classList.toggle('libre', haut > innerHeight / 3);
+}
+new ResizeObserver(() => epingles()).observe(app); // polices chargées, texte agrandi, rotation
 
 /* ───────────── clavier, retour, réseau ───────────── */
 const tactile = matchMedia('(pointer: coarse)');
@@ -870,10 +937,11 @@ async function ouvrirDepuisLien(code) {
 /* ───────────── démarrage ───────────── */
 (async function demarrer() {
   let code = codeDepuisAdresse(location.href);
-  if (!NATIF && code) {
-    /* Le code ne reste ni dans l'adresse, ni dans l'historique. */
-    const base = location.pathname.replace(/\/q\/.*$/, '/q/');
-    history.replaceState(null, '', base);
+  if (!NATIF && /^\/q(\/|$)/.test(location.pathname) && (code || location.pathname !== '/q/f')) {
+    /* Le code ne reste ni dans l'adresse, ni dans l'historique. Et la page se
+       recharge toujours depuis /q/f : une adresse sans redirection, dans la
+       portée du service worker (Vercel redirige /q/ vers /q, hors portée). */
+    history.replaceState(null, '', '/q/f' + (code ? '' : location.search));
   }
   if (Appli && !code) {
     try { const l = await Appli.getLaunchUrl(); if (l && l.url) code = codeDepuisAdresse(l.url); } catch { /* lancé sans lien */ }

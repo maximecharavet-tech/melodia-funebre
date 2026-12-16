@@ -1,10 +1,13 @@
 /* Questionnaire famille — service worker de la version web (portée /q/).
+   La page est servie sous /q/f (réécrite vers index.html, sans redirection) :
+   /q/ et /q/index.html redirigent vers /q, hors portée, et une réponse
+   redirigée ne peut pas servir une navigation.
    But unique : que la page se rouvre sans réseau, les réponses étant déjà
    gardées sur l'appareil. Réseau d'abord, copie locale en secours.
    Jamais l'API, jamais une autre origine. Absent des applis natives. */
-const VERSION = 'mf-q-1';
+const VERSION = 'mf-q-2';
 const COQUILLE = [
-  './', 'index.html', 'app.css?v=2', 'app.mjs?v=2', 'schema.mjs?v=2', 'manifest.webmanifest',
+  'f', 'app.css?v=2', 'app.mjs?v=2', 'schema.mjs?v=2', 'manifest.webmanifest',
   'assets/aube.webp', 'assets/lockup.webp', 'assets/monogramme.webp', 'assets/icone-192.png',
   'assets/jost-normal-latin-b58a58.woff2', 'assets/jost-normal-latin-ext-1bb29f.woff2',
   'assets/cormorant-garamond-normal-latin-abcaa8.woff2', 'assets/cormorant-garamond-normal-latin-ext-26a769.woff2',
@@ -28,18 +31,23 @@ self.addEventListener('fetch', (e) => {
   const portee = new URL(self.registration.scope);
   if (url.origin !== portee.origin || !url.pathname.startsWith(portee.pathname)) return;
   const page = req.mode === 'navigate';
+  const cle = page ? new URL('f', portee).href : req;
   e.respondWith((async () => {
+    let r;
     try {
-      const r = await fetch(req, { cache: 'no-store' });
-      // La page est rangée sans son adresse : un code éventuel n'est jamais mis en cache.
-      if (r.ok && !page) (await caches.open(VERSION)).put(req, r.clone());
-      else if (r.ok && page) (await caches.open(VERSION)).put(new URL('index.html', portee).href, r.clone());
-      return r;
+      r = await fetch(req, { cache: 'no-store' });
     } catch (err) {
       const c = await caches.open(VERSION);
-      const copie = page ? await c.match(new URL('index.html', portee).href) : await c.match(req);
+      const copie = await c.match(cle);
       if (copie) return copie;
       throw err;
     }
+    // La page est rangée sans son adresse : un code éventuel n'est jamais mis en cache.
+    // Rangement sans attendre ni casser la réponse (quota plein, réponse partielle).
+    if (r.ok && r.status === 200 && !r.redirected) {
+      const copie = r.clone();
+      e.waitUntil(caches.open(VERSION).then((c) => c.put(cle, copie)).catch(() => {}));
+    }
+    return r;
   })());
 });

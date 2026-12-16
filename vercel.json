@@ -591,7 +591,24 @@
       ]
     },
     {
-      "source": "/q/((?:index\\.html)?|[0-9A-Za-z]{5}-?[0-9A-Za-z]{5})",
+      "source": "/q",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/q/((?:index\\.html)?|f|[0-9A-Za-z]{5}-?[0-9A-Za-z]{5})",
       "headers": [
         {
           "key": "Cache-Control",
@@ -632,6 +649,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/q/f",
+      "destination": "/q/index.html"
+    },
     {
       "source": "/q/:code([0-9A-Za-z]{5}-?[0-9A-Za-z]{5})",
       "destination": "/q/index.html"

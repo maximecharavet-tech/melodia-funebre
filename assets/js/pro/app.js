@@ -200,8 +200,9 @@ async function demarrer() {
   dessinerNav();
   window.addEventListener('hashchange', rendre);
   window.addEventListener('online', async () => {
-    const n = await ctx.donnees.viderFile();
-    if (n) toast(n + ' enregistrement(s) envoyé(s) au retour du réseau.');
+    const { envoyes, conflits } = await ctx.donnees.viderFile();
+    if (envoyes) toast(envoyes + ' enregistrement(s) envoyé(s) au retour du réseau.');
+    if (conflits) toast('La famille a répondu pendant que vous étiez hors ligne : ouvrez le questionnaire pour choisir quelles réponses garder.', { erreur: true });
   });
   window.addEventListener('offline', () => toast(t('commun.hors_ligne')));
   await rendre();

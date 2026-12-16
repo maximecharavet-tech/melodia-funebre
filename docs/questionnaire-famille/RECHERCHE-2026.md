@@ -57,7 +57,7 @@ Cette note dit ce que nous avons retenu, et pourquoi, pour le questionnaire que 
   - il est retiré de l'adresse dès l'ouverture (`history.replaceState`) ;
   - `Referrer-Policy: no-referrer` ;
   - `/q/` est exclu du cache du travailleur de service et des moteurs de recherche.
-- **Le code ne part pas au serveur** : le lien est `/q/#XXXXX-XXXXX`. Le fragment n'est jamais envoyé, donc jamais écrit dans les journaux de l'hébergeur ; la page `/q/` est servie en `Cache-Control: no-store`. L'ancien format `/q/<code>` reste accepté.
+- **Le code ne part pas au serveur** : le lien est `/q/f#XXXXX-XXXXX`. Le fragment n'est jamais envoyé, donc jamais écrit dans les journaux de l'hébergeur ; les pages `/q`, `/q/f` et `/q/<code>` sont servies en `Cache-Control: no-store`. `/q/f` est une réécriture sans redirection (Vercel, avec `trailingSlash: false`, redirige `/q/` vers `/q`, hors de la portée du service worker). Les formats `/q/#<code>` et `/q/<code>` restent acceptés.
 - **Limites d'écriture** : la famille n'écrit que les champs du questionnaire, au bon type (liste blanche tirée du schéma) ; ni l'offre, ni les dates et contraintes du conseiller, et plus rien une fois le dossier commandé.
 - **Adresse de l'essai** : la limite d'essais lit `x-real-ip` (posé par l'hébergeur) avant `x-forwarded-for`, que le client peut fixer.
 - **Ouverture dans l'appli**
@@ -118,5 +118,22 @@ Mesures sur la version web, mobile :
   - Le SEO est à 66 par choix : la page porte `noindex`.
   - La bande « aube » (l'élément LCP) est peinte dès le HTML et préchargée.
 - **Tests** :
-  - 9 parcours de bout en bout dans Chromium (`apps/questionnaire`, `npm run e2e`) ;
-  - 16 tests serveur et schéma (`tests/pro/famille.test.mjs`, `tests/pro/questionnaire-web.test.mjs`).
+  - 10 parcours de bout en bout dans Chromium (`apps/questionnaire`, `npm run e2e`) ;
+  - 26 tests serveur et schéma (`tests/pro/famille.test.mjs`, `tests/pro/questionnaire-web.test.mjs`) ;
+  - `npm test` : 319 tests, tous verts.
+
+## Deuxième relecture et texte agrandi (17/12/2026)
+
+Une seconde relecture indépendante a relevé 11 défauts. Tous sont corrigés :
+
+- **Blocage durable** : si l'écriture du numéro de version du dossier manquait une fois, chaque sauvegarde suivante tombait en 409, et l'appli relançait toutes les 1,5 s. La version repart désormais de la dernière ligne (famille et console), le dossier ne recule jamais (écriture conditionnelle), et l'appli espace ses essais (1,5 s à 60 s).
+- **Service worker hors portée en production** : lien et rechargement sur `/q/f` (voir plus haut). La coquille ne range plus d'adresse redirigée, et un rangement qui échoue ne casse plus une réponse réussie.
+- **« Enregistré » affiché à tort** : une valeur refusée par le serveur (appli d'une autre version) est nommée dans `refuses` ; l'appli la garde, affiche « Non enregistré » et ne la remplace pas sans le dire. Transmettre quand même garde la réponse précédente du conseiller, et l'annonce.
+- **Boucle après la commande** : quand l'agence a commandé, l'appli s'arrête net (plus de relance toutes les 30 s), retire les réponses jamais parties et montre ce que l'agence a reçu.
+- **Saisie du conseiller perdue** : en conflit avec la famille, elle est mise de côté tout de suite (même s'il quitte la page), et il choisit au rechargement. Un brouillon écrit sur une version plus ancienne n'est plus jeté en silence. Un doublon de version côté console donne le bandeau de conflit au lieu d'une erreur 500.
+- **Focus perdu** : un espace de fin (suggestion du clavier) ne provoque plus de nouvel affichage, et le focus reste à sa place après un rafraîchissement discret (VoiceOver, TalkBack).
+- **Message répété chaque minute** après un refus 400 ou 413 : l'appli attend une nouvelle modification.
+- **Agence jamais prévenue** si le journal ou le courriel tombait : `termine_le` reprend sa valeur, le nouvel essai de l'appli prévient, avec une clé d'idempotence stable (pas de second courriel).
+- **Migration modifiée en place** : la colonne `modifie_le` est dans une nouvelle migration (`20261217_16`), additive et rejouable.
+
+Texte agrandi (WCAG 1.4.4 et 1.4.10), mesuré de 17 à 34 px (200 %) sur iPhone 13 et sur 320 px de large : aucun défilement horizontal, rien de coupé. Les rangées passent en colonne par requêtes de conteneur en rem (elles suivent la taille du texte, pas celle de l'écran). Quand la tête et la barre épinglées prendraient plus du tiers de la hauteur (texte très grand, téléphone en paysage), elles suivent la page. La racine est en `106,25 %` : la taille de police choisie dans le navigateur est respectée, et `-apple-system-body` suit Dynamic Type sur iPhone.
