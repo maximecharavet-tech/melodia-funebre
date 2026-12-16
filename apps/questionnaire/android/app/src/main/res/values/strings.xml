@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Une vie, une chanson</string>
+    <string name="title_activity_main">Une vie, une chanson</string>
+    <string name="package_name">fr.melodiafunebre.questionnaire</string>
+    <string name="custom_url_scheme">fr.melodiafunebre.questionnaire</string>
+</resources>

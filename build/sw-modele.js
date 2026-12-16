@@ -65,7 +65,7 @@ const PRECHARGE = __PRECHARGE__;
    à quelqu'un qui vient déposer son mot. */
 /* Les ressources de la console Pro, servies réseau d'abord (voir plus bas). */
 const PRO = /^\/(?:assets\/js\/pro\/|assets\/css\/pro\.css|assets\/i18n\/|assets\/js\/vendor\/melodia[-_]pro|assets\/img\/pro\/|pro\.webmanifest)/;
-const JAMAIS = /\/(api|rest|auth|pour|carte)\/|supabase\.co|\/m\/|\/a\/|un-mot-pour-toi|hommage\.html|dashboard-|espace\.html|compte\.html|\/espace(?:$|\?|\/)|\/compte(?:$|\?|\/)|config\.js/;
+const JAMAIS = /\/(api|rest|auth|pour|carte|q)\/|\/q$|supabase\.co|\/m\/|\/a\/|un-mot-pour-toi|hommage\.html|dashboard-|espace\.html|compte\.html|\/espace(?:$|\?|\/)|\/compte(?:$|\?|\/)|config\.js/;
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {

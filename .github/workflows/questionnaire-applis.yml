@@ -1,0 +1,72 @@
+name: Applis questionnaire (Android, iPhone)
+
+# Construit les deux applis à partir du même code web (q/).
+# Android : APK de test, téléchargeable dans les artefacts du passage.
+# iPhone : compilation pour le simulateur, sans signature (la signature et
+# l'envoi à l'App Store se font avec le compte Apple Developer, voir
+# apps/questionnaire/LISEZ-MOI.md).
+on:
+  push:
+    paths: ['q/**', 'apps/questionnaire/**', '.github/workflows/questionnaire-applis.yml']
+  pull_request:
+    paths: ['q/**', 'apps/questionnaire/**', '.github/workflows/questionnaire-applis.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: questionnaire-applis-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: apps/questionnaire
+
+jobs:
+  android:
+    name: Android (APK de test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/questionnaire/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run sync -- android
+      - name: Compiler l'APK
+        run: ./gradlew assembleDebug --no-daemon
+        working-directory: apps/questionnaire/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: une-vie-une-chanson-debug-apk
+          path: apps/questionnaire/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+  ios:
+    name: iPhone (simulateur, sans signature)
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/questionnaire/package-lock.json
+      - run: npm ci
+      - run: npm run sync -- ios
+      - name: Compiler pour le simulateur
+        working-directory: apps/questionnaire/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build

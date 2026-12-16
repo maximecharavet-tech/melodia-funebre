@@ -1,0 +1,19 @@
+{
+  "name": "Melodia Funèbre — Questionnaire de la famille",
+  "short_name": "Une vie, une chanson",
+  "description": "Le questionnaire de la famille, pour composer une chanson à l’image de la personne disparue.",
+  "id": "/q/",
+  "start_url": "/q/",
+  "scope": "/q/",
+  "display": "standalone",
+  "orientation": "any",
+  "lang": "fr",
+  "dir": "ltr",
+  "background_color": "#fbf8f1",
+  "theme_color": "#fbf8f1",
+  "icons": [
+    { "src": "assets/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

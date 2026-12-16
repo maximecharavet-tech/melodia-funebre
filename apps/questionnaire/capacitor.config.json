@@ -1,0 +1,32 @@
+{
+  "appId": "fr.melodiafunebre.questionnaire",
+  "appName": "Une vie, une chanson",
+  "webDir": "www",
+  "backgroundColor": "#fbf8f1",
+  "loggingBehavior": "none",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false,
+    "adjustMarginsForEdgeToEdge": "disable"
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false,
+    "scrollEnabled": true
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css", "style": "DEFAULT" },
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 250,
+      "backgroundColor": "#fbf8f1",
+      "showSpinner": false
+    },
+    "Keyboard": { "resize": "native", "resizeOnFullScreen": true }
+  }
+}

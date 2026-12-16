@@ -85,6 +85,8 @@ class Api {
     return n;
   }
   changerStatut(id, vers) { return this.appel('dossiers', { methode: 'POST', corps: { action: 'statut', id, vers } }); }
+  /** Code du questionnaire famille : créé (ou renouvelé) et montré une seule fois, ou désactivé. */
+  lienFamille(id, revoquer = false) { return this.appel('dossiers', { methode: 'POST', corps: { action: 'lien_famille', id, revoquer } }); }
   editerParoles(id, p) { return this.appel('dossiers', { methode: 'POST', corps: Object.assign({ action: 'paroles', id }, p) }); }
   promo(code) { return this.appel('promo', { methode: 'POST', corps: { code } }); }
   checkout(id, code) { return this.appel('checkout', { methode: 'POST', corps: { dossier_id: id, code } }); }
@@ -174,6 +176,7 @@ class Demo {
       paroles: (e.paroles[id] || []).slice().reverse(),
       pistes: (e.pistes[id] || []).filter((p) => p.valide_maison || d.status === 'controle_maison').slice().reverse(),
       qr: e.qr[id] || null,
+      lien_famille: (e.liens || {})[id] || null,
       travaux: [],
       suivants: k.statutSuivants({ de: d.status, acteur: 'maison' }).suivants,
       journal: e.journal.filter((j) => j.dossier === id)
@@ -211,6 +214,24 @@ class Demo {
     return { version: v, validation: k.questionnaireValider(donnees) };
   }
   async viderFile() { return 0; }
+
+  /* Démonstration : le code n'ouvre que le questionnaire de démonstration (/q/?demo=1). */
+  async lienFamille(id, revoquer = false) {
+    const e = await this.etat();
+    e.liens = e.liens || {};
+    if (revoquer) {
+      if (e.liens[id]) e.liens[id].actif = false;
+      await this.poser(e);
+      return { lien_famille: e.liens[id] || null };
+    }
+    const A = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(10)), (o) => A[o % 32]).join('');
+    const maintenant = new Date();
+    const expire = new Date(maintenant.getTime() + 30 * 86400000).toISOString();
+    e.liens[id] = { actif: true, expire_le: expire, ouvert_le: null, termine_le: null, derniere_utilisation: null, cree_le: maintenant.toISOString() };
+    await this.poser(e);
+    return { code: code.slice(0, 5) + '-' + code.slice(5), url: location.origin + '/q/?demo=1', expire_le: expire, lien_famille: e.liens[id] };
+  }
 
   async changerStatut(id, vers) {
     const e = await this.etat();

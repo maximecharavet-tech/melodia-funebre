@@ -1,0 +1,32 @@
+{
+  "name": "melodia-questionnaire",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Melodia Funèbre — questionnaire de la famille (Android et iPhone). Même code que la version web /q/.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "web": "node scripts/copier-web.mjs",
+    "icones": "capacitor-assets generate --android --ios --iconBackgroundColor '#060504' --iconBackgroundColorDark '#060504' --splashBackgroundColor '#fbf8f1' --splashBackgroundColorDark '#0d0b08'",
+    "sync": "npm run web && cap sync",
+    "android:apk": "npm run sync && cd android && ./gradlew assembleDebug",
+    "android:aab": "npm run sync && cd android && ./gradlew bundleRelease",
+    "ios:ouvrir": "npm run sync && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/haptics": "8.0.2",
+    "@capacitor/ios": "8.7.1",
+    "@capacitor/keyboard": "8.0.6",
+    "@capacitor/network": "8.0.1",
+    "@capacitor/preferences": "8.0.1",
+    "@capacitor/splash-screen": "8.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "8.7.1"
+  }
+}

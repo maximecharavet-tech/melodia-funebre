@@ -1,6 +1,7 @@
 // La fiche d'un dossier : où il en est, ce qu'il attend de vous, la chanson.
 import { h, titre, vider, toast, confirmer, badgeStatut } from '../ui.js';
 import { t, date, dateHeure } from '../i18n.js';
+import { noyau } from '../noyau.js';
 
 const ATTENTE = {
   paye: 'Réglé. La maison commence l’écriture des paroles.',
@@ -108,6 +109,82 @@ export async function rendre(el, ctx, route) {
         navigator.share ? h('button', { class: 'btn', type: 'button', onclick: () => navigator.share({ title: 'Une chanson pour ' + (fiche.dossier.prenom || ''), url: fiche.qr ? 'https://melodia-funebre.fr/m/' + fiche.qr.jeton : location.href }).catch(() => {}) }, 'Partager') : null) : null);
   }
 
+  /* ── Le questionnaire de la famille : un code, un lien, un QR ──
+     Le code n'est montré qu'au moment où il est créé (le serveur n'en garde
+     que l'empreinte). La famille remplit sur l'appli ou sur le web ; ses
+     réponses arrivent dans ce dossier au fur et à mesure. */
+  function blocFamille() {
+    const s = fiche.dossier.status;
+    if (!['brouillon', 'complet'].includes(s) || fiche.acteur === 'lecture') return null;
+    const l = fiche.lien_famille;
+    const actif = l && l.actif;
+    let etat;
+    if (actif && l.termine_le) etat = h('p', { class: 'alerte info', role: 'status' }, 'La famille a terminé le ' + dateHeure(l.termine_le) + '. Ses réponses sont dans le questionnaire.');
+    else if (actif && l.ouvert_le) etat = h('p', { class: 'discret' }, 'Ouvert par la famille le ' + dateHeure(l.ouvert_le) + (l.derniere_utilisation ? ' · dernière réponse ' + dateHeure(l.derniere_utilisation) : '') + '. Les réponses arrivent toutes seules.');
+    else if (actif) etat = h('p', { class: 'discret' }, 'Lien envoyé, pas encore ouvert. Valable jusqu’au ' + date(l.expire_le) + '.');
+    else etat = h('p', { class: 'discret' }, 'La famille remplit le questionnaire chez elle, sur son téléphone, à son rythme : une question à la fois. Vous êtes prévenu dès qu’elle a terminé.');
+
+    return h('section', { class: 'carte filet-or pile', style: { marginBottom: '1.2rem' } },
+      h('h2', null, 'Le questionnaire de la ', h('em', null, 'famille')),
+      etat,
+      h('div', { class: 'rangee' },
+        h('button', { class: 'btn ' + (actif ? '' : 'btn-or'), type: 'button', id: 'btn-famille', onclick: async () => {
+          if (actif && !await confirmer({ titre: 'Envoyer un nouveau lien ?', texte: 'L’ancien lien cessera de fonctionner. Les réponses déjà données sont gardées.', bouton: 'Nouveau lien' })) return;
+          try {
+            const r = await ctx.donnees.lienFamille(fiche.dossier.id);
+            fiche.lien_famille = r.lien_famille;
+            dessiner();
+            await montrerCode(r);
+          } catch (e) { toast(e.message, { erreur: true }); }
+        } }, actif ? 'Envoyer un nouveau lien' : 'Envoyer le questionnaire à la famille'),
+        actif ? h('button', { class: 'btn', type: 'button', onclick: async () => {
+          if (!await confirmer({ titre: 'Désactiver le lien ?', texte: 'La famille ne pourra plus ouvrir le questionnaire avec ce code. Ses réponses restent dans le dossier.', bouton: 'Désactiver' })) return;
+          try { const r = await ctx.donnees.lienFamille(fiche.dossier.id, true); fiche.lien_famille = r.lien_famille; dessiner(); toast('Lien désactivé.'); } catch (e) { toast(e.message, { erreur: true }); }
+        } }, 'Désactiver le lien') : null));
+  }
+
+  async function montrerCode(r) {
+    const prenom = fiche.dossier.prenom || '';
+    const org = (ctx.me && (ctx.me.organisations || []).find((o) => o.id === ctx.org)) || {};
+    const message = 'Bonjour,\n\nPour préparer la chanson en hommage' + (prenom ? ' à ' + prenom : '') +
+      ', voici un court questionnaire à remplir à votre rythme, sur téléphone ou ordinateur :\n' + r.url +
+      '\n\nCode : ' + r.code + '\n\nVos réponses s’enregistrent au fur et à mesure ; vous pouvez vous arrêter et reprendre plus tard.' +
+      (org.nom ? '\n\n' + org.nom : '');
+    const sujet = 'Le questionnaire pour la chanson' + (prenom ? ' de ' + prenom : '');
+    const qr = h('div', { class: 'qr-famille', role: 'img', 'aria-label': 'QR code du questionnaire', style: { width: '180px', height: '180px', margin: '0 auto' } });
+    try {
+      const k = await noyau();
+      const q = k.qrSvg({ texte: r.url, modules: 'arrondi', yeux: 'arrondi', encre: '#17150f', fond: '#fbf8f1', logo: 0, logo_href: '', taille_mm: 30, formes: true, titre: 'QR code du questionnaire' });
+      if (q && q.ok) {
+        const doc = new DOMParser().parseFromString(q.svg, 'image/svg+xml').documentElement;
+        doc.setAttribute('width', '180'); doc.setAttribute('height', '180');
+        qr.append(document.importNode(doc, true));
+      }
+    } catch (e) { qr.remove(); }
+
+    const copier = async (texte, quoi) => {
+      try { await navigator.clipboard.writeText(texte); toast(quoi + ' copié.'); } catch (e) { toast('Copie impossible : sélectionnez le texte.', { erreur: true }); }
+    };
+    const enc = encodeURIComponent;
+    const d = h('dialog', { 'aria-labelledby': 'dlg-famille', class: 'dialogue-famille' },
+      h('h2', { id: 'dlg-famille' }, 'À transmettre à la ', h('em', null, 'famille')),
+      h('p', { class: 'discret' }, 'Ce code ne sera plus affiché : envoyez-le maintenant, ou faites scanner le QR code.', ctx.donnees.demo ? ' (DÉMONSTRATION : ce code ouvre le questionnaire d’exemple.)' : ''),
+      h('p', { class: 'mono', style: { fontSize: '1.9rem', letterSpacing: '.14em', textAlign: 'center', margin: '1rem 0' } }, r.code),
+      qr,
+      h('p', { class: 'petit', style: { textAlign: 'center', wordBreak: 'break-all' } }, r.url),
+      h('div', { class: 'rangee', style: { justifyContent: 'center', marginTop: '1rem' } },
+        navigator.share ? h('button', { class: 'btn btn-or', type: 'button', onclick: () => navigator.share({ title: sujet, text: message }).catch(() => {}) }, 'Partager…') : null,
+        h('a', { class: 'btn', href: 'sms:?&body=' + enc(message) }, 'SMS'),
+        h('a', { class: 'btn', href: 'https://wa.me/?text=' + enc(message), target: '_blank', rel: 'noopener noreferrer' }, 'WhatsApp'),
+        h('a', { class: 'btn', href: 'mailto:?subject=' + enc(sujet) + '&body=' + enc(message) }, 'E-mail'),
+        h('button', { class: 'btn', type: 'button', onclick: () => copier(message, 'Message') }, 'Copier le message')),
+      h('p', { class: 'petit', style: { marginTop: '1rem' } }, 'Valable jusqu’au ' + date(r.expire_le) + '. Les réponses arrivent dans ce dossier au fur et à mesure ; vous recevez un e-mail quand la famille a terminé.'),
+      h('div', { class: 'rangee fin', style: { marginTop: '1rem' } }, h('button', { class: 'btn', type: 'button', onclick: () => { d.close(); d.remove(); } }, 'Fermer')));
+    d.addEventListener('cancel', () => d.remove());
+    document.body.append(d);
+    d.showModal();
+  }
+
   function dessiner() {
     vider(el);
     const d = fiche.dossier;
@@ -144,6 +221,8 @@ export async function rendre(el, ctx, route) {
     }
     el.append(actions);
 
+    const famille = blocFamille();
+    if (famille) el.append(famille);
     const colonnes = h('div', { class: 'pile' }, blocChanson(), blocParoles());
     el.append(colonnes);
 

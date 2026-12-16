@@ -64,7 +64,7 @@ Actions de Maxime :
 
 ## 4. iOS (plus tard)
 
-Non commencé, volontairement. Le même projet Capacitor accepte `npx cap add ios` sur un Mac avec Xcode. Il faudra un compte Apple Developer (abonnement **annuel**, de l'ordre de 99 USD), et soigner la conformité « application qui apporte plus qu'un site » (règle 4.2 de l'App Store).
+Console Pro : non commencé, volontairement. **Le questionnaire de la famille, lui, existe sur iPhone** (`apps/questionnaire/ios`, Capacitor 8, SwiftPM ; voir `apps/questionnaire/LISEZ-MOI.md`). Le même compte Apple Developer servira aux deux. Pour la console, le même projet Capacitor accepte `npx cap add ios` sur un Mac avec Xcode. Il faudra un compte Apple Developer (abonnement **annuel**, de l'ordre de 99 USD), et soigner la conformité « application qui apporte plus qu'un site » (règle 4.2 de l'App Store).
 
 ## Récapitulatif des coûts à valider
 

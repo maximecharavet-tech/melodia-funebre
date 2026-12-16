@@ -574,6 +574,32 @@
       ]
     },
     {
+      "source": "/q/(.*)",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/.well-known/apple-app-site-association",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        }
+      ]
+    },
+    {
       "source": "/.well-known/assetlinks.json",
       "headers": [
         {
@@ -597,6 +623,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/q/:code([0-9A-Za-z]{5}-?[0-9A-Za-z]{5})",
+      "destination": "/q/index.html"
+    },
     {
       "source": "/m/:jeton",
       "destination": "/hommage?j=:jeton"

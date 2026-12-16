@@ -1,0 +1,88 @@
+# Une vie, une chanson : le questionnaire de la famille (Android et iPhone)
+
+La famille de la personne disparue répond chez elle, sur son téléphone, une question à la fois. Ses réponses arrivent toutes seules dans le dossier de l'agence partenaire, qui est prévenue par e-mail quand la famille a terminé.
+
+- **Un seul code pour trois supports.** L'application web `q/` (à la racine du dépôt, servie sur `https://melodia-funebre.fr/q/`) est embarquée telle quelle dans les applis Android et iPhone (Capacitor 8.7). `npm run web` la copie dans `www/`. La seule différence est `<base href="/">`.
+- **Même questionnaire partout.** Les applis ont les mêmes sections et les mêmes clés JSON que la console Pro et que le PDF manuscrit. Les règles « indispensable » sont celles du noyau Rust ; la parité est testée dans `tests/pro/questionnaire-web.test.mjs`.
+- **Aucun compte.** L'agence crée un code dans la console (fiche du dossier → « Envoyer le questionnaire à la famille ») :
+  - le code fait 10 caractères, affichés `XXXXX-XXXXX` ;
+  - il est valable 30 jours et révocable ;
+  - le serveur n'en garde que l'empreinte salée.
+
+  La famille ouvre le lien `https://melodia-funebre.fr/q/<code>`, scanne le QR ou tape le code. Le lien ouvre directement l'appli si elle est installée (liens universels et App Links), sinon la version web.
+- **Rien ne se perd.** Chaque frappe est gardée sur l'appareil (Preferences en natif, `localStorage` sur le web). L'envoi vers `POST /api/pro/famille` part tout seul :
+  - après une pause de saisie ;
+  - à chaque écran ;
+  - au retour du réseau ;
+  - au retour dans l'appli ;
+  - toutes les 30 s s'il reste quelque chose à envoyer.
+
+  Hors ligne, « J'ai terminé » attend le réseau.
+- **Démonstration.** Tapez le code `DEMO`, ou ouvrez `/q/?demo=1`. C'est le code à donner à l'équipe de relecture d'Apple et de Google : il ne touche aucun dossier réel et l'écran porte la mention « Démonstration ».
+
+## Construire
+
+Il faut Node 22 ou plus et JDK 21. Pour Android, il faut aussi le SDK Android (API 36). Pour iPhone, il faut un Mac avec Xcode 26 : l'App Store l'exige depuis le 28/04/2026.
+
+```bash
+npm ci
+```
+
+APK de test, qui arrive dans `android/app/build/outputs/apk/debug/` :
+
+```bash
+npm run android:apk
+```
+
+Bundle Play signé (voir « Signature ») :
+
+```bash
+npm run android:aab
+```
+
+Ouvrir le projet Xcode, puis Product → Archive :
+
+```bash
+npm run ios:ouvrir
+```
+
+Régénérer les icônes et les écrans de lancement depuis `assets/` :
+
+```bash
+npm run icones
+```
+
+La CI (`.github/workflows/questionnaire-applis.yml`) construit l'APK de test et compile l'appli iPhone pour le simulateur, sans signature, à chaque changement de `q/` ou de ce dossier.
+
+## Ce qu'il reste à faire de votre côté (Maxime)
+
+1. **Base de données.** Appliquer `supabase/migrations/20261216_15_liens_famille.sql`, qui crée la table `pro_liens_famille`.
+2. **Variables Vercel.** `PRO_EMPREINTE_SEL` est déjà utilisée par la console. L'e-mail « questionnaire reçu » part avec `RESEND_API_KEY` et `COURRIER_FROM`, comme les autres e-mails du site.
+3. **Apple** (compte Apple Developer, organisation, 99 USD par an) :
+   - créer l'identifiant `fr.melodiafunebre.questionnaire` avec la capacité **Associated Domains** ;
+   - dans `/.well-known/apple-app-site-association`, remplacer `TEAMID_A_COMPLETER_PAR_MAXIME` par votre Team ID (Membership) ;
+   - dans Xcode, choisir l'équipe (Signing & Capabilities), puis Archive → App Store Connect ;
+   - URL de confidentialité : `https://melodia-funebre.fr/confidentialite`.
+   - Étiquettes de confidentialité :
+     - « Contenu utilisateur : autre », non lié à l'identité, sans pistage ;
+     - c'est exactement ce que déclare `ios/App/App/PrivacyInfo.xcprivacy`.
+4. **Google Play** (compte organisation, recommandé : un compte personnel impose un test fermé de 12 testeurs pendant 14 jours) :
+   - créer la clé d'envoi :
+     ```bash
+     keytool -genkey -v -keystore questionnaire.jks -alias questionnaire -keyalg RSA -keysize 4096 -validity 10000
+     ```
+   - écrire `android/keystore.properties` avec `storeFile`, `storePassword`, `keyAlias` et `keyPassword` (ce fichier n'est jamais versionné) ;
+   - activer Play App Signing ;
+   - copier l'empreinte **SHA-256 de la clé de signature de l'appli** (Play Console → Intégrité de l'appli) dans `/.well-known/assetlinks.json`, à la place de `EMPREINTE_SHA256_PLAY_APP_SIGNING_QUESTIONNAIRE_A_COMPLETER_PAR_MAXIME`.
+5. **Fiches des stores.** Les textes et les captures sont prêts : voir `STORE.md` et `docs/questionnaire-famille/captures-v2/`.
+
+## Fichiers
+
+| Où | Rôle |
+|---|---|
+| `q/index.html`, `q/app.mjs`, `q/app.css`, `q/schema.mjs` | L'application (web et natif) |
+| `lib/pro/famille.cjs`, `lib/pro/routes/famille.cjs`, `api/pro/famille.js` | Codes, fusion des réponses, route publique |
+| `lib/pro/routes/dossiers.cjs` (action `lien_famille`) | Création et révocation du code par l'agence |
+| `assets/js/pro/vues/fiche.js` | Carte « Le questionnaire de la famille », code, QR, partage |
+| `apps/questionnaire/` | Coques Capacitor Android (`android/`) et iPhone (`ios/`, SwiftPM) |
+| `.well-known/apple-app-site-association`, `.well-known/assetlinks.json` | Ouverture des liens `/q/…` dans l'appli |

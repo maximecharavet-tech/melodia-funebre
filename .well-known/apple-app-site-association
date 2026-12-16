@@ -1,0 +1,12 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAMID_A_COMPLETER_PAR_MAXIME.fr.melodiafunebre.questionnaire"],
+        "components": [
+          { "/": "/q/*", "comment": "Questionnaire de la famille" }
+        ]
+      }
+    ]
+  }
+}
