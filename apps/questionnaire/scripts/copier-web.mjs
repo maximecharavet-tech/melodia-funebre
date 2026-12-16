@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const ici = path.dirname(fileURLToPath(import.meta.url));
 const source = path.resolve(ici, '../../../q');
 const cible = path.resolve(ici, '../www');
-const IGNORE = new Set(['manifest.webmanifest']);
+const IGNORE = new Set(['manifest.webmanifest', 'sw.js']); // l'appli embarque déjà tout
 
 fs.rmSync(cible, { recursive: true, force: true });
 fs.cpSync(source, cible, { recursive: true, filter: (f) => !IGNORE.has(path.basename(f)) });

@@ -119,7 +119,15 @@ a{color:var(--or-f);text-underline-offset:4px}
 /* ── bienvenue ── */
 .bienvenue h1{font-size:clamp(2.3rem,8vw,3rem);line-height:1.05;margin:.2rem 0 .8rem}
 .etapes{list-style:none;margin:1.4rem 0;padding:0;display:grid;gap:.5rem;text-align:left}
-.etapes li{display:flex;align-items:center;gap:.9rem;padding:.65rem .9rem;border-radius:14px;background:var(--carte);border:1px solid var(--trait)}
+.etapes li{display:block}
+.etape{display:flex;align-items:center;gap:.9rem;width:100%;min-height:60px;padding:.65rem .9rem;border-radius:14px;background:var(--carte);border:1px solid var(--trait);text-align:left;transition:border-color .2s,transform .12s}
+.etape:active{transform:scale(.99)}
+.etape:hover{border-color:var(--trait-f)}
+.etape-t{flex:1;min-width:0}
+.etape>svg{flex:none;width:18px;height:18px;color:var(--pale)}
+.bandeau{height:120px;margin-bottom:-110px;background:url(assets/aube.webp) 50% 45%/cover;-webkit-mask-image:linear-gradient(rgba(0,0,0,.55),transparent);mask-image:linear-gradient(rgba(0,0,0,.55),transparent);pointer-events:none}
+@media (prefers-color-scheme:dark){.bandeau{opacity:.35}}
+.logo-agence{display:block;max-width:160px;max-height:64px;object-fit:contain;margin:0 0 1rem}
 .etapes .n{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--or);display:grid;place-items:center;font-family:'Cormorant',serif;font-size:1.2rem;color:var(--or-f);font-variant-numeric:lining-nums}
 .etapes li.fait .n{background:var(--or);color:var(--bouton-txt);border-color:var(--or)}
 .etapes b{font-weight:400}
@@ -168,8 +176,8 @@ a{color:var(--or-f);text-underline-offset:4px}
 
 /* ── récapitulatif ── */
 .recap-s{margin:0 0 1.2rem;border:1px solid var(--trait);border-radius:18px;background:var(--carte);overflow:hidden}
-.recap-s h3{display:flex;align-items:center;gap:.7rem;margin:0;padding:.9rem 1.1rem;font-size:1.45rem;border-bottom:1px solid var(--trait)}
-.recap-s h3 .n{font-variant-numeric:lining-nums;width:30px;height:30px;border-radius:50%;border:1px solid var(--or);display:grid;place-items:center;font-size:1.05rem;color:var(--or-f)}
+.recap-s h2{display:flex;align-items:center;gap:.7rem;margin:0;padding:.9rem 1.1rem;font-size:1.45rem;border-bottom:1px solid var(--trait)}
+.recap-s h2 .n{font-variant-numeric:lining-nums;width:30px;height:30px;border-radius:50%;border:1px solid var(--or);display:grid;place-items:center;font-size:1.05rem;color:var(--or-f)}
 .recap-l{display:flex;gap:.8rem;align-items:flex-start;width:100%;padding:.75rem 1.1rem;border:0;border-bottom:1px solid var(--trait);background:none;text-align:left}
 .recap-l:last-child{border-bottom:0}
 .recap-l .dt{margin:0;font-size:.78rem;color:var(--pale);letter-spacing:.04em}

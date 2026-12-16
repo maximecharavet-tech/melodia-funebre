@@ -45,6 +45,9 @@ export async function rendre(el, ctx, route) {
   let etape = Math.min(Math.max(Number(route.params.etape) || 1, 1), 7);
   let famille = localStorage.getItem('melodia_pro_famille') === '1';
   const etat = h('span', { class: 'sauvegarde', role: 'status', 'aria-live': 'polite' }, '');
+  const conflit = h('div', { class: 'alerte info', role: 'alert', hidden: true },
+    'De nouvelles réponses sont arrivées (la famille remplit peut-être le questionnaire en ce moment). Rien n’a été écrasé. ',
+    h('button', { class: 'btn', type: 'button', onclick: async () => { await effacer('brouillons', cleLocale()).catch(() => {}); location.reload(); } }, 'Recharger les réponses'));
   const corps = h('div', { class: 'pile' });
   const navEtapes = h('ol', { class: 'etapes', 'aria-label': 'Étapes du questionnaire' });
   const editable = ['brouillon', 'complet'].includes(statut);
@@ -58,7 +61,7 @@ export async function rendre(el, ctx, route) {
         'Remplir avec la famille')),
     h('p', { class: 'discret interne' }, 'Chaque réponse est gardée au fil de la saisie. Rien n’est envoyé à la composition avant votre validation.'),
     editable ? null : h('div', { class: 'alerte info' }, 'Ce dossier est en composition : le questionnaire se consulte, il ne se modifie plus.'),
-    navEtapes, corps, h('div', { style: { marginTop: '1rem' } }, etat));
+    conflit, navEtapes, corps, h('div', { style: { marginTop: '1rem' } }, etat));
 
   function appliquerFamille() { el.classList.toggle('mode-famille', famille); dessiner(); }
 
@@ -84,6 +87,12 @@ export async function rendre(el, ctx, route) {
       majLancer();
     } catch (e) {
       etat.textContent = '';
+      if (e.code === 'VERSION') {
+        // La famille (ou un collègue) a enregistré depuis la lecture : on
+        // n'écrase rien, on propose de recharger ses réponses.
+        conflit.hidden = false;
+        return;
+      }
       toast(e.message, { erreur: true });
     }
   }, 2200);

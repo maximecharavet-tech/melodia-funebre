@@ -1,15 +1,18 @@
 name: Applis questionnaire (Android, iPhone)
 
 # Construit les deux applis à partir du même code web (q/).
+# Web : parcours de bout en bout dans Chromium contre la vraie route
+# /api/pro/famille (dépôt mémoire) — hors ligne, reprise, deux appareils,
+# lien révoqué, démonstration.
 # Android : APK de test, téléchargeable dans les artefacts du passage.
 # iPhone : compilation pour le simulateur, sans signature (la signature et
 # l'envoi à l'App Store se font avec le compte Apple Developer, voir
 # apps/questionnaire/LISEZ-MOI.md).
 on:
   push:
-    paths: ['q/**', 'apps/questionnaire/**', '.github/workflows/questionnaire-applis.yml']
+    paths: ['q/**', 'apps/questionnaire/**', 'lib/pro/famille*', 'lib/pro/routes/famille.cjs', '.github/workflows/questionnaire-applis.yml']
   pull_request:
-    paths: ['q/**', 'apps/questionnaire/**', '.github/workflows/questionnaire-applis.yml']
+    paths: ['q/**', 'apps/questionnaire/**', 'lib/pro/famille*', 'lib/pro/routes/famille.cjs', '.github/workflows/questionnaire-applis.yml']
   workflow_dispatch:
 
 permissions:
@@ -24,6 +27,21 @@ defaults:
     working-directory: apps/questionnaire
 
 jobs:
+  web:
+    name: Web (parcours de bout en bout)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/questionnaire/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+
   android:
     name: Android (APK de test)
     runs-on: ubuntu-latest

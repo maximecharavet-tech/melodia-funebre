@@ -23,8 +23,12 @@ create table if not exists public.pro_liens_famille (
   derniere_utilisation  timestamptz,
   utilisations          integer not null default 0,
   termine_le            timestamptz,
+  modifie_le            timestamptz,   -- dernière réponse écrite par la famille
   created_at            timestamptz not null default now()
 );
+
+-- Si une première version de ce fichier a déjà été appliquée.
+alter table public.pro_liens_famille add column if not exists modifie_le timestamptz;
 
 create index if not exists pro_liens_famille_dossier_idx on public.pro_liens_famille (dossier_id, created_at desc);
 

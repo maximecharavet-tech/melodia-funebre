@@ -9,7 +9,7 @@
    de saisie, à chaque écran, au retour du réseau, au retour dans l'appli et
    toutes les 30 s s'il reste quelque chose à envoyer. Rien ne se perd hors
    ligne. Le code n'est jamais laissé dans l'adresse ni envoyé ailleurs. */
-import { SECTIONS, ENERGIE, accorder, visible, parcours, manquants, ecranManque, lisible } from './schema.mjs?v=1';
+import { SECTIONS, ENERGIE, accorder, visible, parcours, manquants, ecranManque, lisible } from './schema.mjs?v=2';
 
 /* ───────────── plate-forme ───────────── */
 const CAP = window.Capacitor;
@@ -28,7 +28,10 @@ const reussite = () => { try { Haptique && Haptique.notification({ type: 'SUCCES
 /* ───────────── état ───────────── */
 const CLE = 'mf-questionnaire-v1';
 const P = parcours(false);
-const E = { code: null, session: null, donnees: {}, version: 0, pos: 0, sale: false, maj: 0, termine: false, aTerminer: false, demo: false };
+/* touches : « section.cle » → numéro de la frappe ; seuls ces champs partent au
+   serveur, qui les pose un à un. Un champ non touché n'est jamais renvoyé :
+   deux appareils, ou le conseiller, ne s'écrasent pas. */
+const E = { code: null, session: null, donnees: {}, touches: {}, version: 0, pos: 0, sale: false, maj: 0, termine: false, aTerminer: false, demo: false, perdu: false };
 let vue = 'accueil';
 let retourRecap = false;
 let erreurAccueil = '';
@@ -37,6 +40,20 @@ let envoiEnCours = null;
 let minuterieEnvoi = 0;
 let minuterieLocal = 0;
 let dernierPointeur = 0;
+let gen = 0;            // monte quand l'appareil change de dossier ou s'efface : les réponses en route sont ignorées
+let envois = 0;         // envois réussis : une lecture partie avant le dernier envoi est périmée
+let terminerEnCours = null;
+let ouvertureSilencieuse = null;
+let pret = false;
+let lienEnAttente = null;
+
+/* Champ par clé, et champs qui dépendent d'un autre (condition « si »). */
+const CHAMP = {};
+const DEPENDANTS = {};
+for (const s of SECTIONS) for (const e of s.ecrans) if (!e.conseiller) for (const c of e.champs) {
+  CHAMP[s.id + '.' + c.cle] = c;
+  if (c.si) { const k = s.id + '.' + c.si.split('!=')[0]; (DEPENDANTS[k] = DEPENDANTS[k] || []).push(s.id + '.' + c.cle); }
+}
 
 const stock = {
   async lire() {
@@ -46,8 +63,8 @@ const stock = {
     } catch { return null; }
   },
   async ecrire() {
-    const { code, session, donnees, version, pos, sale, maj, termine, aTerminer, demo } = E;
-    const v = JSON.stringify({ code, session, donnees, version, pos, sale, maj, termine, aTerminer, demo });
+    const { code, session, donnees, touches, version, pos, sale, maj, termine, aTerminer, demo, perdu } = E;
+    const v = JSON.stringify({ code, session, donnees, touches, version, pos, sale, maj, termine, aTerminer, demo, perdu });
     try { if (Reglages) await Reglages.set({ key: CLE, value: v }); else localStorage.setItem(CLE, v); } catch { /* stockage plein ou bloqué */ }
   },
   async effacer() {
@@ -84,7 +101,9 @@ const ICONES = {
 const icone = (n) => h('span', { html: ICONES[n], class: 'ic' }).firstChild;
 const annoncer = (t) => { const a = document.getElementById('annonce'); a.textContent = ''; setTimeout(() => { a.textContent = t; }, 30); };
 const A = (t) => accorder(t, E.donnees);
+const aujourdhui = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const vide = (v) => v == null || (Array.isArray(v) ? v.length === 0 : String(v).trim() === '');
+const repondu = (c, v) => (c.type === 'case' ? v === true : !vide(v));
 
 /* ───────────── code ───────────── */
 const ALPHABET = /^[0-9A-HJKMNP-TV-Z]{10}$/;
@@ -116,20 +135,48 @@ async function api(corps, { keepalive = false } = {}) {
   } catch { return { status: 0, json: {} }; } finally { clearTimeout(t); }
 }
 
-/* Ce que la famille envoie : ses sections, textes nettoyés, rien de vide. */
-const CONSEILLER = new Set(['ceremonie.date_ceremonie', 'ceremonie.date_limite', 'ceremonie.contraintes']);
+/* Ce que la famille envoie : les champs touchés, textes nettoyés. Un champ
+   touché mais vide, ou caché par sa condition, est retiré au serveur. */
 function aEnvoyer() {
-  const out = {};
-  for (const s of SECTIONS) {
-    const src = E.donnees[s.id] || {};
-    const sec = {};
-    for (const [k, v] of Object.entries(src)) {
-      if (CONSEILLER.has(s.id + '.' + k)) continue;
-      if (typeof v === 'string') { if (v.trim()) sec[k] = v.trim(); } else if (Array.isArray(v)) { if (v.length) sec[k] = v; } else if (v != null) sec[k] = v;
-    }
-    out[s.id] = sec;
+  const touches = Object.keys(E.touches).filter((t) => CHAMP[t]);
+  const donnees = {};
+  for (const t of touches) {
+    const [sid, k] = t.split('.');
+    const sec = E.donnees[sid] || {};
+    if (!visible(CHAMP[t], sec)) continue;
+    const v = typeof sec[k] === 'string' ? sec[k].trim() : sec[k];
+    if (vide(v)) continue;
+    (donnees[sid] = donnees[sid] || {})[k] = v;
   }
-  return out;
+  return { donnees, touches };
+}
+
+/* Prend ce que le serveur sait (réponses d'un autre appareil, corrections du
+   conseiller), sur place, sans jamais toucher un champ en cours d'envoi ici. */
+function adopter(serveur) {
+  let change = false;
+  for (const s of SECTIONS) {
+    const src = serveur && serveur[s.id] && typeof serveur[s.id] === 'object' ? serveur[s.id] : {};
+    const sec = (E.donnees[s.id] = E.donnees[s.id] || {});
+    for (const k of new Set([...Object.keys(sec), ...Object.keys(src)])) {
+      if (E.touches[s.id + '.' + k] != null) continue;
+      if (src[k] === undefined && vide(sec[k])) { delete sec[k]; continue; }
+      if (JSON.stringify(sec[k]) === JSON.stringify(src[k])) continue;
+      if (src[k] === undefined) delete sec[k]; else sec[k] = src[k];
+      change = true;
+    }
+  }
+  return change;
+}
+
+/* Nouvel affichage sans interrompre : jamais pendant une frappe, ni le focus ni le défilement ne bougent. */
+function rafraichirDoux() {
+  if (!['bienvenue', 'parcours', 'recap', 'lecture', 'merci'].includes(vue)) return;
+  const actif = document.activeElement;
+  if (actif && app.contains(actif) && actif.matches('input, textarea')) return;
+  const y = window.scrollY;
+  rendre({ doux: true });
+  window.scrollTo(0, y);
 }
 
 function planifierEnvoi(ms = 4000) {
@@ -138,62 +185,101 @@ function planifierEnvoi(ms = 4000) {
 }
 
 async function envoyer({ keepalive = false } = {}) {
-  if (!E.code || !E.sale || !E.session || !E.session.modifiable) return true;
+  if (!E.code || !E.sale || E.perdu || !E.session || !E.session.modifiable) return !E.sale;
   if (envoiEnCours) return envoiEnCours;
+  const g = gen;
   envoiEnCours = (async () => {
     montrerEtat('encours');
-    const instant = E.maj;
-    const r = await api({ action: 'enregistrer', code: E.code, donnees: aEnvoyer() }, { keepalive });
+    const pris = { ...E.touches };
+    const { donnees, touches } = aEnvoyer();
+    const r = await api({ action: 'enregistrer', code: E.code, donnees, touches }, { keepalive });
+    if (g !== gen) return false;
     if (r.status === 200) {
+      envois++;
       E.version = r.json.version || E.version;
-      if (E.maj === instant) E.sale = false;
+      for (const [k, n] of Object.entries(pris)) if (E.touches[k] === n) delete E.touches[k];
+      E.sale = Object.keys(E.touches).length > 0;
+      if (r.json.donnees && adopter(r.json.donnees)) rafraichirDoux();
       await stock.ecrire();
       montrerEtat(E.sale ? 'local' : 'ok');
       if (E.sale) planifierEnvoi(1500);
-      else if (E.aTerminer) terminer(true);
+      else if (E.aTerminer && !terminerEnCours) terminer(true);
       return !E.sale;
     }
     if (r.status === 404) { lienPerdu(); return false; }
-    if (r.status === 409) { E.session.modifiable = false; await stock.ecrire(); aller('lecture'); return false; }
+    if (r.status === 409 && r.json.code === 'NON_MODIFIABLE') { E.session.modifiable = false; await stock.ecrire(); aller('lecture'); return false; }
+    if (r.status === 400 || r.status === 413) {
+      montrerEtat('refus');
+      annoncer('Une réponse n’a pas pu être enregistrée : elle est peut-être trop longue. Raccourcissez-la, ou appelez votre conseiller.');
+      planifierEnvoi(60000);
+      return false;
+    }
     montrerEtat('local');
-    planifierEnvoi(r.status === 429 ? 60000 : 15000);
+    planifierEnvoi(r.status === 429 ? 60000 : r.status === 409 ? 1500 : 15000);
     return false;
   })();
   try { return await envoiEnCours; } finally { envoiEnCours = null; }
 }
 
-function modifie() {
+function modifie(...cles) {
+  E.maj++;
+  for (const c of cles) {
+    E.touches[c] = E.maj;
+    for (const dep of DEPENDANTS[c] || []) E.touches[dep] = E.maj;
+  }
   E.sale = true;
-  E.maj = Date.now();
   sauverBientot();
   montrerEtat('local-attente');
   planifierEnvoi();
   majBoutonPrincipal();
 }
 
+/* Envoi ou transmission restés en attente : au retour du réseau, dans l'appli, toutes les 30 s. */
+function relancer() {
+  if (E.perdu || !E.code) return;
+  if (E.sale) envoyer();
+  else if (E.aTerminer) terminer(true);
+}
+
 async function ouvrir(code, { silencieux = false } = {}) {
+  if (!silencieux) return lire(code, false);
+  if (!ouvertureSilencieuse) ouvertureSilencieuse = lire(code, true).finally(() => { ouvertureSilencieuse = null; });
+  return ouvertureSilencieuse;
+}
+
+async function lire(code, silencieux) {
+  const g = gen, n = envois;
   const r = await api({ action: 'ouvrir', code });
+  if (g !== gen) return false; // appareil effacé ou autre dossier entre-temps
   if (r.status === 200) {
     const j = r.json;
-    const memeDossier = E.session && E.session.reference === j.reference;
-    let rafraichir = false;
-    if (!(memeDossier && E.sale)) {
-      const serveur = j.donnees && typeof j.donnees === 'object' ? j.donnees : {};
-      rafraichir = silencieux && JSON.stringify(serveur) !== JSON.stringify(E.donnees);
-      E.donnees = serveur;
-      E.sale = false;
-      if (!memeDossier) { E.pos = 0; E.aTerminer = false; }
+    const memeDossier = !!E.session && E.session.reference === j.reference;
+    const serveur = j.donnees && typeof j.donnees === 'object' ? j.donnees : {};
+    let change = false;
+    if (!memeDossier) {
+      if (E.session && E.sale && !E.perdu && !confirm('Des réponses d’un autre questionnaire n’ont pas encore été envoyées depuis cet appareil. Les abandonner pour ouvrir celui-ci ?')) {
+        erreurAccueil = '';
+        aller('accueil');
+        return false;
+      }
+      gen++;
+      Object.assign(E, { donnees: serveur, touches: {}, sale: false, pos: 0, aTerminer: false, version: j.version || 0 });
+    } else if (n === envois) {
+      // Lue après le dernier envoi réussi : elle peut porter ce qu'un autre a écrit.
+      change = adopter(serveur);
+      E.version = Math.max(E.version || 0, j.version || 0);
     }
     E.code = code;
+    E.perdu = false;
     E.demo = code === 'DEMO';
-    E.version = j.version || 0;
     E.termine = !!j.termine_le;
-    E.session = { agence: j.agence || {}, reference: j.reference || '', prenom: j.prenom || '', modifiable: !!j.modifiable, expire_le: j.expire_le || null };
+    const ag = j.agence || {};
+    E.session = { agence: { nom: ag.nom || '', telephone: ag.telephone || '', email: ag.email || '', logo: ag.logo || null }, reference: j.reference || '', prenom: j.prenom || '', modifiable: !!j.modifiable, expire_le: j.expire_le || null };
     await stock.ecrire();
     if (E.sale) envoyer();
-    if (!silencieux || vue === 'accueil' || vue === 'perdu') aller(!E.session.modifiable ? 'lecture' : E.termine ? 'merci' : 'bienvenue');
+    if (!silencieux || vue === 'accueil' || vue === 'perdu') aller(!E.session.modifiable ? 'lecture' : E.aTerminer ? 'attente' : E.termine ? 'merci' : 'bienvenue');
     else if (!E.session.modifiable && vue !== 'lecture') aller('lecture');
-    else if (rafraichir) rendre(); // réponses changées par le conseiller entre-temps
+    else if (change) rafraichirDoux(); // réponses changées ailleurs entre-temps
     return true;
   }
   if (silencieux) {
@@ -207,16 +293,26 @@ async function ouvrir(code, { silencieux = false } = {}) {
   return false;
 }
 
+/* Lien révoqué ou expiré : plus aucun envoi avec ce code, réponses gardées ici. */
 function lienPerdu() {
+  E.perdu = true;
   clearTimeout(minuterieEnvoi);
-  aller('perdu');
+  stock.ecrire();
+  if (vue !== 'accueil') aller('perdu');
 }
 
 async function terminer(silencieux = false) {
+  if (terminerEnCours) return terminerEnCours;
+  terminerEnCours = transmettre(silencieux);
+  try { return await terminerEnCours; } finally { terminerEnCours = null; }
+}
+
+async function transmettre(silencieux) {
   if (!silencieux) { const b = document.querySelector('[data-transmettre]'); if (b) { b.disabled = true; b.textContent = 'Transmission…'; } }
   E.aTerminer = true;
   await stock.ecrire();
   const envoye = await envoyer();
+  if (E.perdu) return;
   if (!envoye && E.sale) {
     if (!silencieux) {
       annoncer('Pas de connexion : vos réponses partiront dès le retour du réseau.');
@@ -224,15 +320,18 @@ async function terminer(silencieux = false) {
     }
     return;
   }
+  const g = gen;
   const r = await api({ action: 'terminer', code: E.code });
+  if (g !== gen) return;
   if (r.status === 200) {
     E.termine = true;
     E.aTerminer = false;
     await stock.ecrire();
     reussite();
-    aller('merci');
+    if (!silencieux || vue === 'attente' || vue === 'recap') aller('merci');
+    else annoncer('Vos réponses ont été transmises à votre conseiller.');
   } else if (r.status === 404) lienPerdu();
-  else if (r.status === 409) { E.session.modifiable = false; aller('lecture'); }
+  else if (r.status === 409 && r.json.code === 'NON_MODIFIABLE') { E.session.modifiable = false; await stock.ecrire(); aller('lecture'); }
   else if (!silencieux) aller('attente');
 }
 
@@ -247,7 +346,17 @@ function demo(c) {
       modifiable: true, termine_le: DEMO.termine, manquants: [], expire_le: null
     });
   }
-  if (c.action === 'enregistrer') { DEMO.donnees = JSON.parse(JSON.stringify(c.donnees)); DEMO.version++; return ok({ version: DEMO.version, manquants: [] }); }
+  if (c.action === 'enregistrer') {
+    // Comme le serveur : chaque champ touché est posé, ou retiré s'il manque.
+    for (const t of c.touches || []) {
+      const [sid, k] = t.split('.');
+      const sec = (DEMO.donnees[sid] = DEMO.donnees[sid] || {});
+      const v = c.donnees[sid] && c.donnees[sid][k];
+      if (v === undefined) delete sec[k]; else sec[k] = JSON.parse(JSON.stringify(v));
+    }
+    DEMO.version++;
+    return ok({ version: DEMO.version, manquants: [], donnees: JSON.parse(JSON.stringify(DEMO.donnees)) });
+  }
   DEMO.termine = DEMO.termine || new Date().toISOString();
   return ok({ termine_le: DEMO.termine, manquants: [] });
 }
@@ -261,15 +370,21 @@ function aller(v, { pos, transition = true } = {}) {
   sauverBientot();
   const faire = () => { rendre(); };
   const reduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (transition && !reduit && document.startViewTransition && app.childElementCount) document.startViewTransition(faire);
-  else faire();
+  if (transition && !reduit && document.startViewTransition && app.childElementCount) {
+    // Une transition interrompue (deux écrans enchaînés) change d'écran quand même : rien à signaler.
+    const t = document.startViewTransition(faire);
+    t.ready.catch(() => {});
+    t.finished.catch(() => {});
+    t.updateCallbackDone.catch((e) => { setTimeout(() => { throw e; }); }); // une vraie erreur de rendu reste visible
+  } else faire();
 }
 
-function rendre() {
-  document.body.classList.remove('clavier');
+function rendre({ doux = false } = {}) {
+  if (!doux) document.body.classList.remove('clavier');
   app.replaceChildren();
   const ecrans = { accueil: vAccueil, bienvenue: vBienvenue, parcours: vParcours, recap: vRecap, merci: vMerci, lecture: vLecture, perdu: vPerdu, attente: vAttente, confidentialite: vConfidentialite };
   (ecrans[vue] || vAccueil)();
+  if (doux) return;
   window.scrollTo(0, 0);
   const titre = app.querySelector('h1');
   if (titre) { titre.setAttribute('tabindex', '-1'); requestAnimationFrame(() => titre.focus({ preventScroll: true })); }
@@ -285,15 +400,20 @@ function tete() {
   );
 }
 
+/* L'état n'est réécrit que s'il change : un lecteur d'écran ne l'entend pas à chaque frappe. */
 function montrerEtat(e) {
   if (e !== 'local-attente') etatEnvoi = e;
   const el = document.getElementById('etat');
   if (!el) return;
+  const cle = e === 'local-attente' ? 'encours' : e === 'ok' && E.sale ? 'rien' : e;
+  if (el.dataset.e === cle) return;
+  el.dataset.e = cle;
   el.className = 'etat';
   el.replaceChildren();
-  if (e === 'encours' || e === 'local-attente') { el.append(h('span', { class: 'pt' }), 'Enregistrement'); return; }
-  if (e === 'local') { el.append(icone('nuage'), 'Gardé sur cet appareil'); return; }
-  if (!E.sale) { el.classList.add('ok'); el.append(icone('ok'), 'Enregistré'); }
+  if (cle === 'encours') { el.append(h('span', { class: 'pt' }), h('span', { 'aria-hidden': 'true' }, 'Enregistrement')); return; }
+  if (cle === 'local') { el.append(icone('nuage'), 'Gardé sur cet appareil'); return; }
+  if (cle === 'refus') { el.append(icone('info'), 'Non enregistré'); return; }
+  if (cle === 'ok') { el.classList.add('ok'); el.append(icone('ok'), 'Enregistré'); }
 }
 
 function barre(...enfants) {
@@ -325,8 +445,9 @@ function vAccueil() {
       if (!code) return;
       bouton.disabled = true; bouton.textContent = 'Ouverture…';
       erreurAccueil = '';
-      if (E.code && E.code !== code && E.sale) await envoyer();
+      if (E.code && E.code !== code && E.sale && !E.perdu) await envoyer();
       await ouvrir(code);
+      bouton.disabled = false; bouton.textContent = 'Commencer';
     }
   },
   h('label', { class: 'vh', for: 'code' }, 'Votre code'),
@@ -361,7 +482,12 @@ function vBienvenue() {
   const ag = E.session.agence.nom || 'Votre conseiller';
   const prenom = (E.donnees.defunt && E.donnees.defunt.prenom) || E.session.prenom;
   const entame = SECTIONS.some((s) => etatSection(s) !== 'vide') || E.pos > 0;
-  app.append(tete(), h('div', { class: 'page bienvenue entre' },
+  const logo = E.session.agence.logo && /^https:\/\//.test(E.session.agence.logo)
+    ? h('img', { class: 'logo-agence', src: E.session.agence.logo, alt: ag, onerror: (e) => e.target.remove() }) : null;
+  const debutSection = (s) => P.findIndex((e) => e.type === 'section' && e.section === s);
+  const tel = E.session.agence.telephone;
+  app.append(tete(), h('div', { class: 'bandeau', 'aria-hidden': 'true' }), h('div', { class: 'page bienvenue entre' },
+    logo,
     h('p', { class: 'surtitre' }, ag + ' vous accompagne'),
     h('h1', {}, prenom ? h('span', {}, 'Une chanson pour ', h('em', {}, prenom)) : h('span', {}, 'Une vie, une ', h('em', {}, 'chanson'))),
     h('p', { class: 'q-aide' }, 'Racontez-nous qui ' + (prenom || 'cette personne') + ' était : ses mots, ses goûts, ce qui vous fait encore sourire. Nous en ferons une chanson, écrite et composée pour la cérémonie.'),
@@ -373,11 +499,13 @@ function vBienvenue() {
     h('ol', { class: 'etapes', 'aria-label': 'Les six sections' },
       SECTIONS.map((s) => {
         const e = etatSection(s);
-        return h('li', { class: e === 'fait' ? 'fait' : '' },
+        return h('li', { class: e === 'fait' ? 'fait' : '' }, h('button', { type: 'button', class: 'etape', onclick: () => { vibrer(); aller('parcours', { pos: debutSection(s) }); } },
           h('span', { class: 'n', 'aria-hidden': 'true' }, e === 'fait' ? icone('ok') : String(s.n)),
-          h('div', {}, h('b', {}, s.titre), h('small', {}, e === 'fait' ? 'Complète' : e === 'entame' ? 'Commencée' : A(s.sous).split('.')[0] + '.')));
+          h('span', { class: 'etape-t' }, h('b', {}, s.titre), h('small', {}, e === 'fait' ? 'Complète' : e === 'entame' ? 'Commencée' : A(s.sous).split('.')[0] + '.')),
+          icone('suite')));
       })
-    )
+    ),
+    tel ? h('p', { class: 'note' }, 'Une question ? ', h('a', { href: 'tel:' + tel.replace(/[^\d+]/g, '') }, 'Appelez ' + ag)) : null
   ), barre(
     entame ? h('button', { class: 'lien', type: 'button', onclick: () => aller('recap') }, 'Récapitulatif') : null,
     h('button', { class: 'btn or', type: 'button', onclick: () => { vibrer(); aller('parcours'); } }, entame ? 'Reprendre' : 'Commencer', icone('suite'))
@@ -395,7 +523,7 @@ function filSection(s) {
 
 function ecranRempli(etape) {
   const d = E.donnees[etape.section.id] || {};
-  return etape.ecran.champs.some((c) => visible(c, d) && !vide(d[c.cle]) && d[c.cle] !== false);
+  return etape.ecran.champs.some((c) => visible(c, d) && repondu(c, d[c.cle]));
 }
 
 function majBoutonPrincipal() {
@@ -403,7 +531,8 @@ function majBoutonPrincipal() {
   const etape = P[E.pos];
   if (!b || !etape || etape.type !== 'question') return;
   const rempli = ecranRempli(etape);
-  b.firstChild.textContent = retourRecap ? 'Valider' : rempli ? 'Continuer' : 'Passer';
+  const requis = etape.ecran.champs.some((c) => c.req);
+  b.firstChild.textContent = retourRecap ? 'Valider' : rempli ? 'Continuer' : requis ? 'Passer pour l’instant' : 'Passer';
   b.classList.toggle('or', rempli || retourRecap);
 }
 
@@ -448,7 +577,15 @@ function vParcours() {
     if (c.si) conditionnels.push([c, el]);
     champs.append(el);
   }
-  function majConditions() { for (const [c, el] of conditionnels) el.hidden = !visible(c, d); }
+  const alerteDates = h('p', { class: 'erreur', role: 'status', 'aria-live': 'polite' });
+  function majConditions() {
+    for (const [c, el] of conditionnels) el.hidden = !visible(c, d);
+    // Dates : une incohérence est signalée, jamais bloquante.
+    if ('naissance' in d || 'deces' in d) {
+      const n = d.naissance, m = d.deces;
+      alerteDates.textContent = n && m && n > m ? 'La date de naissance est après la date du décès : pouvez-vous vérifier ?' : '';
+    }
+  }
   majConditions();
 
   app.append(tete(), h('form', { class: 'page entre', novalidate: true, onsubmit: (e) => { e.preventDefault(); avancer(); } },
@@ -457,6 +594,7 @@ function vParcours() {
     ecran.aide ? h('p', { class: 'q-aide' }, A(ecran.aide)) : null,
     ecran.info ? h('div', { class: 'info' }, ecran.info, ecran.lienConfidentialite ? h('div', {}, h('button', { class: 'lien', type: 'button', onclick: () => aller('confidentialite') }, 'En savoir plus')) : null) : null,
     champs,
+    ecran.champs.some((c) => c.passe) ? alerteDates : null,
     h('button', { type: 'submit', class: 'vh', tabindex: '-1' }, 'Continuer')
   ), barre(
     boutonRetour(reculer),
@@ -471,7 +609,8 @@ function champ(c, s, d, { titre, seulRadio, majConditions }) {
   const id = 'c' + (++idSeq);
   const lab = A(c.lab);
   const aide = c.aide ? h('p', { class: 'aide', id: id + '-a' }, A(c.aide)) : null;
-  const changer = (v) => { d[c.cle] = v; modifie(); majConditions(); };
+  const cle = s.id + '.' + c.cle;
+  const changer = (v) => { d[c.cle] = v; modifie(cle); majConditions(); };
 
   if (c.type === 'radio' || c.type === 'energie') {
     const opts = c.type === 'energie' ? ENERGIE.map(([v, l]) => [v, l]) : c.options;
@@ -503,27 +642,32 @@ function champ(c, s, d, { titre, seulRadio, majConditions }) {
   }
 
   if (c.type === 'puces') {
-    const choisis = new Set(Array.isArray(d[c.cle]) ? d[c.cle] : []);
+    // Toujours relu dans les réponses : l'autre liste a pu retirer un choix.
+    const choisis = () => new Set(Array.isArray(d[c.cle]) ? d[c.cle] : []);
     const groupe = h('div', { class: 'puces', role: 'group', 'aria-labelledby': id + '-l' });
     const maj = () => {
+      const ch = choisis();
       groupe.querySelectorAll('.puce').forEach((b) => {
-        const on = choisis.has(b.dataset.v);
+        const on = ch.has(b.dataset.v);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        b.disabled = !on && c.max && choisis.size >= c.max;
+        b.disabled = !on && c.max && ch.size >= c.max;
       });
     };
+    groupe.maj = maj;
     for (const [v, l] of c.options) {
       groupe.append(h('button', { type: 'button', class: 'puce', 'data-v': v, onclick: () => {
-        if (choisis.has(v)) choisis.delete(v); else choisis.add(v);
-        if (c.exclut && choisis.has(v)) {
-          const autre = d[c.exclut];
-          if (Array.isArray(autre) && autre.includes(v)) {
-            d[c.exclut] = autre.filter((x) => x !== v);
-            const btn = document.querySelector('[data-groupe="' + c.exclut + '"] [data-v="' + CSS.escape(v) + '"]');
-            if (btn) btn.setAttribute('aria-pressed', 'false');
-          }
+        const ch = choisis();
+        if (ch.has(v)) ch.delete(v); else ch.add(v);
+        const cles = [cle];
+        if (c.exclut && ch.has(v) && Array.isArray(d[c.exclut]) && d[c.exclut].includes(v)) {
+          d[c.exclut] = d[c.exclut].filter((x) => x !== v);
+          cles.push(s.id + '.' + c.exclut);
+          const autre = document.querySelector('[data-groupe="' + c.exclut + '"]');
+          if (autre && autre.maj) autre.maj();
         }
-        changer([...choisis]);
+        d[c.cle] = [...ch];
+        modifie(...cles);
+        majConditions();
         vibrer();
         maj();
       } }, l));
@@ -538,19 +682,19 @@ function champ(c, s, d, { titre, seulRadio, majConditions }) {
   if (c.type === 'texte') {
     const cpt = h('span', { class: 'cpt', 'aria-hidden': 'true' });
     const majCpt = () => { const n = (input.value || '').length; cpt.textContent = n > c.max * 0.6 ? n + ' / ' + c.max : ''; };
-    input = h('textarea', { ...commun, rows: c.lignes || 4, maxlength: c.max, autocapitalize: 'sentences', oninput: (e) => { changer(e.target.value); majCpt(); } });
+    input = h('textarea', { ...commun, rows: c.lignes || 4, maxlength: c.max, autocapitalize: 'sentences', placeholder: c.exemple ? A(c.exemple) : null, oninput: (e) => { changer(e.target.value); majCpt(); } });
     input.value = d[c.cle] || '';
     majCpt();
     return h('div', { class: 'champ' }, h('label', { class: titre ? 'vh' : 'lab', for: id }, titre || lab), input, cpt, aide);
   }
   if (c.type === 'liste') {
-    input = h('input', { ...commun, type: 'text', autocapitalize: 'words', enterkeyhint: 'next',
-      oninput: (e) => changer(e.target.value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 20)) });
+    input = h('input', { ...commun, type: 'text', autocapitalize: 'words', enterkeyhint: 'next', maxlength: 600, placeholder: c.exemple || null,
+      oninput: (e) => changer(e.target.value.split(',').map((x) => x.trim().slice(0, 120)).filter(Boolean).slice(0, 20)) });
     input.value = Array.isArray(d[c.cle]) ? d[c.cle].join(', ') : '';
   } else {
     const type = c.type === 'date' || c.type === 'datetime-local' ? c.type : 'text';
-    input = h('input', { ...commun, type, autocomplete: c.auto || 'off', autocapitalize: type === 'text' ? 'sentences' : null, enterkeyhint: 'next', maxlength: type === 'text' ? 200 : null,
-      oninput: (e) => changer(e.target.value) });
+    input = h('input', { ...commun, type, autocomplete: c.auto || 'off', autocapitalize: type === 'text' ? (c.mots ? 'words' : 'sentences') : null, enterkeyhint: 'next', maxlength: type === 'text' ? 200 : null,
+      placeholder: c.exemple || null, max: c.passe ? aujourdhui() : null, oninput: (e) => changer(e.target.value) });
     input.value = d[c.cle] || '';
   }
   return h('div', { class: 'champ' }, h('label', { class: titre ? 'vh' : 'lab', for: id }, titre || lab), input, aide);
@@ -591,7 +735,7 @@ function vRecap() {
       const debut = P.findIndex((e) => e.type === 'section' && e.section === s);
       dl.append(h('button', { type: 'button', class: 'recap-l', onclick: () => aller('parcours', { pos: debut }) }, h('div', { class: 'txt' }, h('p', { class: 'dd' }, 'Pas encore de réponse — compléter')), icone('crayon')));
     }
-    page.append(h('section', { class: 'recap-s' }, h('h3', {}, h('span', { class: 'n', 'aria-hidden': 'true' }, String(s.n)), A(s.titre)), dl));
+    page.append(h('section', { class: 'recap-s' }, h('h2', {}, h('span', { class: 'n', 'aria-hidden': 'true' }, String(s.n)), A(s.titre)), dl));
   }
   app.append(tete(), page, lecture ? contactBarre() : barre(
     h('button', { class: 'icone-btn', type: 'button', 'aria-label': 'Retour aux questions', html: ICONES.retour, onclick: () => aller('parcours', { pos: P.length - 1 }) }),
@@ -665,10 +809,13 @@ function vConfidentialite() {
 }
 
 async function oublier() {
-  if (E.sale) await envoyer();
+  if (E.sale && !E.perdu) await envoyer();
   if (E.sale && !confirm('Certaines réponses n’ont pas encore été envoyées. Les effacer quand même ?')) return;
+  gen++; // une lecture ou un envoi encore en route ne réécrit plus rien
+  clearTimeout(minuterieEnvoi);
+  clearTimeout(minuterieLocal);
   await stock.effacer();
-  Object.assign(E, { code: null, session: null, donnees: {}, version: 0, pos: 0, sale: false, maj: 0, termine: false, aTerminer: false, demo: false });
+  Object.assign(E, { code: null, session: null, donnees: {}, touches: {}, version: 0, pos: 0, sale: false, maj: 0, termine: false, aTerminer: false, demo: false, perdu: false });
   aller('accueil');
 }
 
@@ -693,9 +840,9 @@ document.addEventListener('keydown', (e) => {
   if (i >= 0 && i < champs.length - 1) champs[i + 1].focus(); else { e.target.blur(); avancer(); }
 });
 
-addEventListener('online', () => envoyer());
+addEventListener('online', relancer);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { stock.ecrire(); envoyer({ keepalive: true }); } });
-setInterval(() => { if (E.sale) envoyer(); }, 30000);
+setInterval(() => { if (E.sale || E.aTerminer) relancer(); }, 30000);
 
 if (Appli) {
   Appli.addListener('backButton', () => {
@@ -704,14 +851,19 @@ if (Appli) {
     else if (vue === 'confidentialite') aller(E.session ? 'bienvenue' : 'accueil');
     else Appli.minimizeApp();
   });
-  Appli.addListener('appUrlOpen', ({ url }) => { const c = codeDepuisAdresse(url); if (c) ouvrirDepuisLien(c); });
-  Appli.addListener('resume', () => { if (E.sale) envoyer(); if (E.code) ouvrir(E.code, { silencieux: true }); });
+  Appli.addListener('appUrlOpen', ({ url }) => {
+    const c = codeDepuisAdresse(url);
+    if (!c) return;
+    if (!pret) { lienEnAttente = c; return; } // démarrage par lien : getLaunchUrl s'en charge
+    ouvrirDepuisLien(c);
+  });
+  Appli.addListener('resume', () => { relancer(); if (E.code && !E.perdu) ouvrir(E.code, { silencieux: true }); });
 }
-if (Reseau) Reseau.addListener('networkStatusChange', (s) => { if (s.connected) envoyer(); });
+if (Reseau) Reseau.addListener('networkStatusChange', (s) => { if (s.connected) relancer(); });
 
 async function ouvrirDepuisLien(code) {
-  if (code === E.code && E.session) { if (vue === 'accueil' || vue === 'perdu') aller(E.termine ? 'merci' : 'bienvenue'); ouvrir(code, { silencieux: true }); return; }
-  if (E.code && E.sale) await envoyer();
+  if (code === E.code && E.session && !E.perdu) { if (vue === 'accueil' || vue === 'perdu') aller(E.termine ? 'merci' : 'bienvenue'); ouvrir(code, { silencieux: true }); return; }
+  if (E.code && E.sale && !E.perdu) await envoyer();
   await ouvrir(code);
 }
 
@@ -727,14 +879,30 @@ async function ouvrirDepuisLien(code) {
     try { const l = await Appli.getLaunchUrl(); if (l && l.url) code = codeDepuisAdresse(l.url); } catch { /* lancé sans lien */ }
   }
   const garde = await stock.lire();
-  if (garde && garde.code) Object.assign(E, garde);
+  if (garde && garde.code) {
+    Object.assign(E, garde);
+    if (!E.touches || typeof E.touches !== 'object') {
+      // Gardé par une version précédente : tout ce qui n'est pas envoyé est touché.
+      E.touches = {};
+      if (E.sale) for (const t of Object.keys(CHAMP)) { const [sid, k] = t.split('.'); if (E.donnees[sid] && E.donnees[sid][k] !== undefined) E.touches[t] = 1; }
+    }
+    E.maj = Number.isFinite(E.maj) ? E.maj : 0;
+  }
 
-  if (code && code !== E.code) await ouvrir(code);
+  if (code && (code !== E.code || E.perdu)) await ouvrir(code);
+  else if (E.code && E.session && E.perdu) aller('perdu', { transition: false });
   else if (E.code && E.session) {
     aller(!E.session.modifiable ? 'lecture' : E.aTerminer ? 'attente' : E.termine ? 'merci' : 'bienvenue', { transition: false });
     ouvrir(E.code, { silencieux: true });
-    if (E.sale) envoyer();
+    relancer();
   } else aller('accueil', { transition: false });
+  pret = true;
+  if (lienEnAttente && lienEnAttente !== E.code) ouvrirDepuisLien(lienEnAttente);
+  lienEnAttente = null;
 
   try { Ecran && Ecran.hide({ fadeOutDuration: 250 }); } catch { /* pas d'écran de lancement */ }
+  // Web seulement : la page se rouvre hors ligne. Les applis embarquent déjà tout.
+  if (!NATIF && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => { /* navigation privée, ou refusé */ });
+  }
 })();

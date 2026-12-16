@@ -22,8 +22,8 @@ export const ENERGIE = [[0, 'Très doux'], [25, 'Doux'], [50, 'Modéré'], [75, 
 export const SECTIONS = [
   { id: 'defunt', n: 1, titre: 'La personne', sous: 'Commençons par son nom : pour la nommer juste, et la chanter juste.', ecrans: [
     { q: 'Comment s’appelait {prenom_ou_la_personne} ?', champs: [
-      { n: '1.1', cle: 'prenom', lab: 'Prénom d’usage', req: true, aide: 'Le prénom par lequel on l’appelait.', auto: 'given-name' },
-      { n: '1.2', cle: 'nom', lab: 'Nom de famille', auto: 'family-name' }
+      { n: '1.1', cle: 'prenom', lab: 'Prénom d’usage', req: true, aide: 'Le prénom par lequel on l’appelait.', auto: 'given-name', mots: true },
+      { n: '1.2', cle: 'nom', lab: 'Nom de famille', auto: 'family-name', mots: true }
     ] },
     { q: 'Dans la chanson, on dira…', aide: 'Pour accorder les paroles.', champs: [
       { n: '1.5', cle: 'genre', lab: 'Accord', type: 'radio', req: true, options: [['elle', '« elle »'], ['il', '« il »'], ['iel', '« iel »']] }
@@ -33,40 +33,40 @@ export const SECTIONS = [
       { n: '1.4', cle: 'prononciation', lab: 'Prononciation du prénom', aide: 'Si le prénom ne se dit pas comme il s’écrit : « Siobhan » se dit « Chivonne ».' }
     ] },
     { q: 'Ses dates', aide: 'Si vous le souhaitez.', champs: [
-      { n: '1.6', cle: 'naissance', lab: 'Date de naissance', type: 'date' },
-      { n: '1.7', cle: 'deces', lab: 'Date du décès', type: 'date' }
+      { n: '1.6', cle: 'naissance', lab: 'Date de naissance', type: 'date', passe: true },
+      { n: '1.7', cle: 'deces', lab: 'Date du décès', type: 'date', passe: true }
     ] },
     { q: 'Les lieux de sa vie', champs: [
-      { n: '1.8', cle: 'lieux', lab: 'Lieux', type: 'texte', max: 600, lignes: 3, aide: 'Une ville, un village, une maison, un pays, la mer.' }
+      { n: '1.8', cle: 'lieux', lab: 'Lieux', type: 'texte', max: 600, lignes: 3, aide: 'Une ville, un village, une maison, un pays, la mer.', exemple: 'Ex. : Brest, la maison de Plougastel, la mer d’Iroise' }
     ] },
     { q: 'Les langues de sa vie', champs: [
-      { n: '1.9', cle: 'langues', lab: 'Langue(s) parlée(s)' },
+      { n: '1.9', cle: 'langues', lab: 'Langue(s) parlée(s)', exemple: 'Ex. : Français, breton' },
       { n: '1.10', cle: 'langue_refrain', lab: 'Un refrain dans une autre langue ?', aide: 'Par exemple en breton, en italien, en arabe.' }
     ] }
   ] },
   { id: 'vie', n: 2, titre: 'Sa vie', sous: 'Les souvenirs qu’on raconte encore. C’est d’eux que naît le texte.', ecrans: [
     { q: '{Prenom}, dans la vie, c’était…', aide: 'Un métier, ou la passion qui disait le mieux qui {il} était.', champs: [
-      { n: '2.1', cle: 'metier', lab: 'Métier', req: 'metier|passion' },
-      { n: '2.2', cle: 'passion', lab: 'Passion' }
+      { n: '2.1', cle: 'metier', lab: 'Métier', req: 'metier|passion', exemple: 'Ex. : Institutrice, marin pêcheur, boulanger…' },
+      { n: '2.2', cle: 'passion', lab: 'Passion', exemple: 'Ex. : Le jardin, la pêche, la danse…' }
     ] },
     { q: 'Trois mots pour décrire {prenom}', champs: [
       { n: '2.3', cle: 'traits', lab: 'Traits de caractère', type: 'puces', options: paires(TRAITS), max: 3, req: 'traits|traits_libre', aide: 'Touchez-en trois, ou écrivez les vôtres.' },
-      { n: '', cle: 'traits_libre', lab: 'Avec vos mots' }
+      { n: '', cle: 'traits_libre', lab: 'Avec vos mots', exemple: 'Ex. : Un cœur d’or, une tête de mule' }
     ] },
     { q: 'Un souvenir que l’on raconte encore', champs: [
-      { n: '2.5', cle: 'anecdote', lab: 'Une anecdote', type: 'texte', max: 1500, lignes: 7, aide: 'Avec ses détails : un lieu, une saison, un geste. Vous pouvez aussi la dicter avec le micro du clavier.' }
+      { n: '2.5', cle: 'anecdote', lab: 'Une anecdote', type: 'texte', max: 1500, lignes: 7, aide: 'Avec ses détails : un lieu, une saison, un geste. Vous pouvez aussi la dicter avec le micro du clavier.', exemple: 'Je me souviens du jour où…' }
     ] },
     { q: 'Une habitude qui lui ressemblait', champs: [
       { n: '2.4', cle: 'habitude', lab: 'Habitude', type: 'texte', max: 600, lignes: 3 }
     ] },
     { q: 'Une phrase qu’{il} répétait', champs: [
-      { n: '2.6', cle: 'phrase', lab: 'Phrase', aide: 'Avec ses mots à {lui}, même s’ils ne sont pas « beaux ».' }
+      { n: '2.6', cle: 'phrase', lab: 'Phrase', aide: 'Avec ses mots à {lui}, même s’ils ne sont pas « beaux ».', exemple: 'Ex. : « On n’est pas venus pour souffrir »' }
     ] },
     { q: 'Ce que {prenom} aimait', champs: [
       { n: '2.7', cle: 'aimait', lab: 'Ce qu’{il} aimait', type: 'texte', max: 600, lignes: 3, aide: 'Un plat, un lieu, une saison, une équipe, un animal, une chanson…' }
     ] },
     { q: 'Des proches à nommer dans la chanson ?', champs: [
-      { n: '2.8', cle: 'proches', lab: 'Prénoms', type: 'liste', aide: 'Séparés par des virgules.' },
+      { n: '2.8', cle: 'proches', lab: 'Prénoms', type: 'liste', aide: 'Séparés par des virgules.', exemple: 'Ex. : Paul, Marie, les petits-enfants' },
       { n: '', cle: 'proches_consentement', lab: 'Les proches nommés sont d’accord pour apparaître dans la chanson.', type: 'case', si: 'proches' }
     ] },
     { q: 'Ce qu’il vaut mieux ne pas aborder', champs: [
@@ -118,7 +118,7 @@ export const SECTIONS = [
       { n: '5.4', cle: 'adresse', lab: 'Adresse', type: 'radio', options: [['tu', 'En s’adressant à {prenom} : « tu »'], ['il_elle', 'En parlant de {prenom} : « {il} »'], ['nous', 'La famille, d’une seule voix : « nous »']] }
     ] },
     { q: 'Des mots pour le refrain ?', champs: [
-      { n: '5.2', cle: 'refrain', lab: 'Un mot ou une phrase pour le refrain' },
+      { n: '5.2', cle: 'refrain', lab: 'Un mot ou une phrase pour le refrain', exemple: 'Ex. : Tu restes avec nous' },
       { n: '5.3', cle: 'titre', lab: 'Un titre, si vous en avez un' }
     ] }
   ] },

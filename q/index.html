@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self' https://melodia-funebre.fr; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://lgqmfzbxceitddrqqfdf.supabase.co; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self' https://melodia-funebre.fr; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <base href="/q/">
 <meta name="robots" content="noindex, nofollow, noarchive">
@@ -16,14 +16,15 @@
 <link rel="icon" href="assets/monogramme.webp" type="image/webp">
 <link rel="apple-touch-icon" href="assets/icone-180.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="assets/aube.webp" as="image" type="image/webp" fetchpriority="high">
 <link rel="preload" href="assets/jost-normal-latin-b58a58.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/cormorant-garamond-normal-latin-abcaa8.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=1">
-<script type="module" src="app.mjs?v=1"></script>
+<link rel="stylesheet" href="app.css?v=2">
+<script type="module" src="app.mjs?v=2"></script>
 </head>
 <body>
 <noscript><p class="noscript">Ce questionnaire a besoin de JavaScript. Votre conseiller peut aussi vous remettre la version papier.</p></noscript>
-<main id="app" tabindex="-1"></main>
+<main id="app" tabindex="-1"><section class="accueil" aria-hidden="true"><div class="aube"></div></section></main><!-- aube peinte dès le HTML (LCP), remplacée au premier rendu -->
 <div id="annonce" class="vh" role="status" aria-live="polite"></div>
 </body>
 </html>

@@ -57,7 +57,9 @@ Cette note dit ce que nous avons retenu, et pourquoi, pour le questionnaire que 
   - il est retiré de l'adresse dès l'ouverture (`history.replaceState`) ;
   - `Referrer-Policy: no-referrer` ;
   - `/q/` est exclu du cache du travailleur de service et des moteurs de recherche.
-- **Limites d'écriture** : la famille n'écrit ni l'offre, ni les dates et contraintes du conseiller, et plus rien une fois le dossier commandé.
+- **Le code ne part pas au serveur** : le lien est `/q/#XXXXX-XXXXX`. Le fragment n'est jamais envoyé, donc jamais écrit dans les journaux de l'hébergeur ; la page `/q/` est servie en `Cache-Control: no-store`. L'ancien format `/q/<code>` reste accepté.
+- **Limites d'écriture** : la famille n'écrit que les champs du questionnaire, au bon type (liste blanche tirée du schéma) ; ni l'offre, ni les dates et contraintes du conseiller, et plus rien une fois le dossier commandé.
+- **Adresse de l'essai** : la limite d'essais lit `x-real-ip` (posé par l'hébergeur) avant `x-forwarded-for`, que le client peut fixer.
 - **Ouverture dans l'appli**
   - iPhone : liens universels (`/.well-known/apple-app-site-association`, sans redirection).
   - Android : App Links vérifiés (`assetlinks.json`, empreinte de Play App Signing).
@@ -68,4 +70,53 @@ Cette note dit ce que nous avons retenu, et pourquoi, pour le questionnaire que 
 1. L'agence ouvre le dossier et appuie sur « Envoyer le questionnaire à la famille ». Elle obtient le code, un QR (rendu par le noyau Rust), et un message prêt pour SMS, WhatsApp, e-mail ou le partage du téléphone.
 2. La famille remplit le questionnaire sur l'appli ou le web. Ses réponses arrivent dans le dossier au fur et à mesure.
 3. Quand elle appuie sur « Transmettre », l'agence reçoit un e-mail (une seule fois, avec une clé d'idempotence) et la fiche indique « La famille a terminé ».
-4. Le statut du dossier ne change pas tout seul : passer de brouillon à complet reste un geste de l'agence, comme le veut la machine à états.
+4. Le statut du dossier ne monte pas tout seul : passer de brouillon à complet reste un geste de l'agence, comme le veut la machine à états. Il redescend seul dans un cas : si la famille retire une réponse indispensable d'un dossier « complet », il repasse en brouillon, et la commande attend.
+5. Si la famille change ses réponses après avoir transmis, puis appuie sur « Transmettre la mise à jour », l'agence reçoit un second e-mail, « Questionnaire mis à jour ». Deux appuis simultanés ne préviennent qu'une fois (écriture conditionnelle de `termine_le`).
+
+## Fiabilité et mesures (16/12/2026)
+
+Une relecture indépendante du code a relevé trois défauts qui pouvaient perdre des réponses sans bruit, et neuf défauts importants. Tous sont corrigés et couverts par un test :
+
+- **Frappes perdues après un rafraîchissement discret** : l'état du serveur est désormais fusionné sur place, jamais pendant une frappe, sans voler le focus ni faire défiler la page.
+- **Lecture périmée qui écrasait la saisie** : une lecture partie avant le dernier envoi réussi n'est plus appliquée, et un champ en cours d'envoi n'est jamais remplacé.
+- **Console qui écrasait la famille** : chaque sauvegarde de la famille fait monter la version.
+- **Autres corrections** :
+  - fusion champ par champ entre appareils ;
+  - clés et types vérifiés côté serveur ;
+  - transmission hors ligne relancée toute seule ;
+  - « Transmettre » lancé une seule fois ;
+  - plus d'envoi avec un code révoqué, et l'écran ne saute plus pendant la saisie du nouveau code ;
+  - puces exclusives fiables ;
+  - un dossier « complet » qui perd une réponse indispensable repasse en brouillon ;
+  - code dans le fragment ;
+  - état d'enregistrement annoncé seulement quand il change (lecteurs d'écran) ;
+  - réponses cachées par une condition retirées ;
+  - « Non » compte comme une réponse ;
+  - erreurs 400 et 413 dites à la famille ;
+  - double ouverture au démarrage par lien sur iPhone évitée.
+
+Mesures sur la version web, mobile :
+
+- **axe-core 4 (WCAG 2.2 AA et bonnes pratiques)** : 0 violation, en clair comme en sombre, sur tous les types d'écran.
+- **Lighthouse** :
+
+  | Catégorie | Score |
+  |---|---|
+  | Performance | 100 |
+  | Accessibilité | 100 |
+  | Bonnes pratiques | 100 |
+  | SEO | 66 |
+
+  - Mesures de performance :
+
+    | Indicateur | Valeur |
+    |---|---|
+    | LCP | 1,5 s |
+    | CLS | 0 |
+    | TBT | 10 ms |
+
+  - Le SEO est à 66 par choix : la page porte `noindex`.
+  - La bande « aube » (l'élément LCP) est peinte dès le HTML et préchargée.
+- **Tests** :
+  - 9 parcours de bout en bout dans Chromium (`apps/questionnaire`, `npm run e2e`) ;
+  - 16 tests serveur et schéma (`tests/pro/famille.test.mjs`, `tests/pro/questionnaire-web.test.mjs`).

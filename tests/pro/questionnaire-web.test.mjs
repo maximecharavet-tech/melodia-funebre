@@ -72,3 +72,28 @@ test('page q/ : fichiers référencés présents, code jamais laissé dans l’a
   const vercel = JSON.parse(fs.readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
   assert.ok(vercel.rewrites.some((r) => r.destination === '/q/index.html'));
 });
+
+test('serveur : la liste des champs famille suit le schéma (node scripts/famille-champs.mjs)', async () => {
+  const { champsFamille } = await import('../../scripts/famille-champs.mjs');
+  const json = JSON.parse(fs.readFileSync(new URL('../../lib/pro/famille-champs.json', import.meta.url), 'utf8'));
+  assert.deepEqual(json, champsFamille());
+  assert.equal(json.ceremonie.date_limite, undefined, 'un champ du conseiller n’est jamais écrit par la famille');
+  // Chaque réponse que l'appli peut produire passe la vérification de type.
+  const F = (await import('../../lib/pro/famille.cjs')).default;
+  const exemple = { ligne: 'Jeanne', texte: 'Un souvenir.', liste: ['Paul', 'Marie'], case: true, date: '1941-03-21', energie: 50 };
+  for (const [s, champs] of Object.entries(json)) {
+    for (const [k, spec] of Object.entries(champs)) {
+      const v = spec.options ? (spec.t === 'puces' ? [spec.options[0]] : spec.options.at(-1)) : exemple[spec.t];
+      assert.deepEqual(F.valeurPermise(spec, v), v, s + '.' + k);
+    }
+  }
+});
+
+test('service worker web : chaque fichier de la coquille existe, l’API n’est jamais servie', () => {
+  const racine = new URL('../../q/', import.meta.url);
+  const sw = fs.readFileSync(new URL('sw.js', racine), 'utf8');
+  const liste = JSON.parse(sw.match(/const COQUILLE = (\[[\s\S]*?\]);/)[1].replace(/'/g, '"'));
+  for (const f of liste) if (f !== './') assert.ok(fs.existsSync(new URL(f.split('?')[0], racine)), f);
+  assert.match(sw, /url\.pathname\.startsWith\(portee\.pathname\)/, 'limité à /q/ (l’API /api/ en est exclue)');
+  assert.match(sw, /req\.method !== 'GET'/);
+});

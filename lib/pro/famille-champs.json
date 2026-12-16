@@ -1,0 +1,271 @@
+{
+ "defunt": {
+  "prenom": {
+   "t": "ligne",
+   "max": 200
+  },
+  "nom": {
+   "t": "ligne",
+   "max": 200
+  },
+  "genre": {
+   "t": "radio",
+   "options": [
+    "elle",
+    "il",
+    "iel"
+   ]
+  },
+  "surnom": {
+   "t": "ligne",
+   "max": 200
+  },
+  "prononciation": {
+   "t": "ligne",
+   "max": 200
+  },
+  "naissance": {
+   "t": "date"
+  },
+  "deces": {
+   "t": "date"
+  },
+  "lieux": {
+   "t": "texte",
+   "max": 600
+  },
+  "langues": {
+   "t": "ligne",
+   "max": 200
+  },
+  "langue_refrain": {
+   "t": "ligne",
+   "max": 200
+  }
+ },
+ "vie": {
+  "metier": {
+   "t": "ligne",
+   "max": 200
+  },
+  "passion": {
+   "t": "ligne",
+   "max": 200
+  },
+  "traits": {
+   "t": "puces",
+   "options": [
+    "généreux·se",
+    "drôle",
+    "discret·e",
+    "courageux·se",
+    "tendre",
+    "têtu·e",
+    "rieur·se",
+    "curieux·se",
+    "bricoleur·se",
+    "voyageur·se",
+    "fidèle",
+    "solaire"
+   ],
+   "max": 3
+  },
+  "traits_libre": {
+   "t": "ligne",
+   "max": 200
+  },
+  "anecdote": {
+   "t": "texte",
+   "max": 1500
+  },
+  "habitude": {
+   "t": "texte",
+   "max": 600
+  },
+  "phrase": {
+   "t": "ligne",
+   "max": 200
+  },
+  "aimait": {
+   "t": "texte",
+   "max": 600
+  },
+  "proches": {
+   "t": "liste",
+   "max": 20,
+   "long": 120
+  },
+  "proches_consentement": {
+   "t": "case"
+  },
+  "eviter": {
+   "t": "texte",
+   "max": 600
+  }
+ },
+ "musique": {
+  "style": {
+   "t": "radio",
+   "options": [
+    "Chanson française",
+    "Variété",
+    "Folk acoustique",
+    "Piano classique",
+    "Jazz doux",
+    "Gospel",
+    "Pop douce",
+    "Celtique",
+    "Bossa nova",
+    "Country",
+    "Orientale",
+    "Sacré / liturgique",
+    "Instrumental"
+   ]
+  },
+  "artistes": {
+   "t": "liste",
+   "max": 20,
+   "long": 120
+  },
+  "energie": {
+   "t": "energie",
+   "min": 0,
+   "max": 100
+  },
+  "voix": {
+   "t": "radio",
+   "options": [
+    "femme",
+    "homme",
+    "choeur",
+    "instrumental"
+   ]
+  },
+  "instruments": {
+   "t": "puces",
+   "options": [
+    "piano",
+    "guitare",
+    "violon",
+    "violoncelle",
+    "cordes",
+    "accordéon",
+    "harpe",
+    "orgue",
+    "flûte",
+    "cornemuse",
+    "saxophone",
+    "batterie"
+   ]
+  },
+  "instruments_eviter": {
+   "t": "puces",
+   "options": [
+    "piano",
+    "guitare",
+    "violon",
+    "violoncelle",
+    "cordes",
+    "accordéon",
+    "harpe",
+    "orgue",
+    "flûte",
+    "cornemuse",
+    "saxophone",
+    "batterie"
+   ]
+  },
+  "duree": {
+   "t": "radio",
+   "options": [
+    "courte",
+    "standard",
+    "longue"
+   ]
+  }
+ },
+ "ceremonie": {
+  "rite": {
+   "t": "radio",
+   "options": [
+    "civil",
+    "catholique",
+    "protestant",
+    "orthodoxe",
+    "juif",
+    "musulman",
+    "bouddhiste",
+    "hindou",
+    "autre"
+   ]
+  },
+  "texte": {
+   "t": "texte",
+   "max": 600
+  },
+  "moment": {
+   "t": "radio",
+   "options": [
+    "Entrée",
+    "Recueillement",
+    "Hommage",
+    "Sortie",
+    "Crémation",
+    "Inhumation",
+    "Après la cérémonie"
+   ]
+  }
+ },
+ "message": {
+  "ton": {
+   "t": "radio",
+   "options": [
+    "lumineux",
+    "recueilli",
+    "nostalgique",
+    "serein",
+    "joyeux"
+   ]
+  },
+  "adresse": {
+   "t": "radio",
+   "options": [
+    "tu",
+    "il_elle",
+    "nous"
+   ]
+  },
+  "refrain": {
+   "t": "ligne",
+   "max": 200
+  },
+  "titre": {
+   "t": "ligne",
+   "max": 200
+  }
+ },
+ "consentements": {
+  "rgpd": {
+   "t": "case"
+  },
+  "relecture_famille": {
+   "t": "radio",
+   "options": [
+    true,
+    false
+   ]
+  },
+  "visibilite": {
+   "t": "radio",
+   "options": [
+    "lien",
+    "code",
+    "public",
+    "non"
+   ]
+  },
+  "droit_image": {
+   "t": "case"
+  }
+ }
+}

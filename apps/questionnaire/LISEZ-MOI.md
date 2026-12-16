@@ -9,7 +9,7 @@ La famille de la personne disparue répond chez elle, sur son téléphone, une q
   - il est valable 30 jours et révocable ;
   - le serveur n'en garde que l'empreinte salée.
 
-  La famille ouvre le lien `https://melodia-funebre.fr/q/<code>`, scanne le QR ou tape le code. Le lien ouvre directement l'appli si elle est installée (liens universels et App Links), sinon la version web.
+  La famille ouvre le lien `https://melodia-funebre.fr/q/#<code>` (le code est dans le fragment : il ne part jamais au serveur ni dans ses journaux ; l'ancien format `/q/<code>` reste accepté), scanne le QR ou tape le code. Le lien ouvre directement l'appli si elle est installée (liens universels et App Links), sinon la version web.
 - **Rien ne se perd.** Chaque frappe est gardée sur l'appareil (Preferences en natif, `localStorage` sur le web). L'envoi vers `POST /api/pro/famille` part tout seul :
   - après une pause de saisie ;
   - à chaque écran ;
@@ -17,8 +17,19 @@ La famille de la personne disparue répond chez elle, sur son téléphone, une q
   - au retour dans l'appli ;
   - toutes les 30 s s'il reste quelque chose à envoyer.
 
-  Hors ligne, « J'ai terminé » attend le réseau.
+  Hors ligne, « Transmettre » attend le réseau et repart tout seul.
+- **Champ par champ.** L'appli n'envoie que les réponses modifiées ; le serveur les pose une à une et renvoie l'état du dossier. Deux proches sur deux téléphones, ou le conseiller qui corrige un prénom, ne s'écrasent pas. Chaque sauvegarde fait monter la version : la console qui a lu une version plus ancienne est arrêtée et propose de recharger, au lieu d'écraser la famille. Le serveur n'accepte que les clés et types du questionnaire (`lib/pro/famille-champs.json`, tiré de `q/schema.mjs` par `node scripts/famille-champs.mjs`) ; une valeur hors type est ignorée, elle n'efface jamais une réponse.
+- **Version web hors ligne.** Sur le web, un service worker limité à `/q/` (`q/sw.js`, réseau d'abord) permet de rouvrir la page sans réseau ; il ne sert jamais l'API et n'est pas embarqué dans les applis.
+- **Logo de l'agence.** Si l'agence a déposé un logo (et n'a pas coupé le cobranding), il s'affiche sur l'écran d'accueil du questionnaire, par un lien signé d'une heure.
 - **Démonstration.** Tapez le code `DEMO`, ou ouvrez `/q/?demo=1`. C'est le code à donner à l'équipe de relecture d'Apple et de Google : il ne touche aucun dossier réel et l'écran porte la mention « Démonstration ».
+
+## Tester
+
+Parcours de bout en bout dans Chromium, contre la vraie route `/api/pro/famille` sur un dépôt en mémoire (aucun réseau, aucune base) : saisie, hors ligne puis retour du réseau, reprise, deux appareils, lien révoqué, démonstration, réouverture hors ligne. Aussi lancé par la CI (job « Web »).
+
+```bash
+npm run e2e
+```
 
 ## Construire
 
@@ -52,11 +63,12 @@ Régénérer les icônes et les écrans de lancement depuis `assets/` :
 npm run icones
 ```
 
-La CI (`.github/workflows/questionnaire-applis.yml`) construit l'APK de test et compile l'appli iPhone pour le simulateur, sans signature, à chaque changement de `q/` ou de ce dossier.
+La CI (`.github/workflows/questionnaire-applis.yml`) joue les parcours de bout en bout, construit l'APK de test et compile l'appli iPhone pour le simulateur, sans signature, à chaque changement de `q/`, de ce dossier ou de la route famille.
 
 ## Ce qu'il reste à faire de votre côté (Maxime)
 
-1. **Base de données.** Appliquer `supabase/migrations/20261216_15_liens_famille.sql`, qui crée la table `pro_liens_famille`.
+1. **Base de données.** Appliquer `supabase/migrations/20261216_15_liens_famille.sql`, qui crée la table `pro_liens_famille` (avec la colonne `modifie_le` ; si une première version du fichier a déjà été appliquée, la relancer l'ajoute).
+   Tant que le Team ID et l'empreinte Play ci-dessous manquent, les liens ouvrent la version web au lieu de l'appli : tout marche, simplement pas dans l'appli.
 2. **Variables Vercel.** `PRO_EMPREINTE_SEL` est déjà utilisée par la console. L'e-mail « questionnaire reçu » part avec `RESEND_API_KEY` et `COURRIER_FROM`, comme les autres e-mails du site.
 3. **Apple** (compte Apple Developer, organisation, 99 USD par an) :
    - créer l'identifiant `fr.melodiafunebre.questionnaire` avec la capacité **Associated Domains** ;
@@ -81,6 +93,9 @@ La CI (`.github/workflows/questionnaire-applis.yml`) construit l'APK de test et 
 | Où | Rôle |
 |---|---|
 | `q/index.html`, `q/app.mjs`, `q/app.css`, `q/schema.mjs` | L'application (web et natif) |
+| `q/sw.js` | Réouverture hors ligne de la version web (absent des applis) |
+| `lib/pro/famille-champs.json`, `scripts/famille-champs.mjs` | Champs que la famille peut écrire, et leur type |
+| `apps/questionnaire/e2e/` | Parcours de bout en bout (Chromium) |
 | `lib/pro/famille.cjs`, `lib/pro/routes/famille.cjs`, `api/pro/famille.js` | Codes, fusion des réponses, route publique |
 | `lib/pro/routes/dossiers.cjs` (action `lien_famille`) | Création et révocation du code par l'agence |
 | `assets/js/pro/vues/fiche.js` | Carte « Le questionnaire de la famille », code, QR, partage |

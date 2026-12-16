@@ -591,6 +591,15 @@
       ]
     },
     {
+      "source": "/q/((?:index\\.html)?|[0-9A-Za-z]{5}-?[0-9A-Za-z]{5})",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
       "source": "/.well-known/apple-app-site-association",
       "headers": [
         {
