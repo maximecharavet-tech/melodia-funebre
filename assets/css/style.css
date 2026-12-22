@@ -6575,3 +6575,8 @@ a.reg-carte:hover .reg-jouer, a.reg-carte:focus-visible .reg-jouer {
   display: inline-flex; align-items: center; min-height: 24px;
   color: var(--or-bright); text-decoration: underline; text-underline-offset: 0.3em;
 }
+/* « justify-items: center » réduisait la balise <picture> à la largeur de
+   son contenu : trois pixels tant que l'image n'était pas chargée. La
+   page grandissait ensuite de 485 px sous le doigt, et les raccourcis
+   s'arrêtaient avant leur section. */
+.guide-photo > picture { display: block; width: 100%; }
