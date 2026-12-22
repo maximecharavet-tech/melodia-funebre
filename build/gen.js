@@ -101,7 +101,7 @@ const MENU = [
       ['/musique-cremation', 'La musique en crémation'],
       ['/musique-sacem-obseques', 'Droits d’auteur et obsèques'],
       ['/rites', 'L’hommage selon le rite']] }],
-    vedette: { href: '/demos', sur: 'À écouter', titre: 'Le roi de la route', texte: 'Bernard, 69 ans, chauffeur routier. Personne n’attendait du funk.' } },
+    vedette: { href: '/ecouter/le-roi-de-la-route', sur: 'À écouter', titre: 'Le roi de la route', texte: 'Bernard, 69 ans, chauffeur routier. Personne n’attendait du funk.' } },
   { id: 'pros', label: 'Professionnels', colonnes: [
     { titre: 'Pompes funèbres', liens: [
       ['/professionnels', 'La solution pour votre agence', '60 % reversés, aucun investissement'],
@@ -371,8 +371,8 @@ ${links}
 ${mlinks}
   <a href="/compte" class="nm-direct">Mon compte</a>
   <div class="nav-mobile-cta">
-    <a href="/professionnels#partenariat" class="btn btn-gold">Partenariat</a>
-    <a href="/offres" class="btn btn-outline">Commander un hommage</a>
+    <a href="/offres" class="btn btn-gold">Commander un hommage</a>
+    <a href="/professionnels#partenariat" class="btn btn-outline">Devenir partenaire</a>
   </div>
 </nav>`;
 }
@@ -425,7 +425,7 @@ function footer() {
       <div>
         <h2>Contact</h2>
         <ul class="footer-links">
-          <li><a href="mailto:${MAIL}">${MAIL}</a></li>
+          <li><a href="mailto:${MAIL}">${MAIL.replace('@', '@<wbr>')}</a></li>
           <li><button type="button" class="lien-rappel" data-rappel>Être rappelé</button></li>
           <li><a href="/contact">Nous écrire</a></li>
           <li><a href="/application">L'application</a></li>
@@ -447,8 +447,10 @@ function footer() {
       </div>
     </div>
     <nav class="footer-index" aria-label="Tous nos guides sur la chanson d’hommage">
-      <h2>La chanson d’hommage, question par question</h2>
+      <details>
+      <summary>La chanson d’hommage, question par question</summary>
       <ul>${GUIDES_CHANSON.map(([h, t]) => `<li><a href="${h}">${t}</a></li>`).join('')}</ul>
+      </details>
     </nav>
     <div class="footer-bottom">
       <span>© <span data-year>2026</span> Melodia Funèbre — Tous droits réservés</span>
@@ -484,7 +486,7 @@ function stickyCta(fichier) {
   const pro = /^professionnels\./.test(fichier || '');
   return `<div class="sticky-cta" role="region" aria-label="Commander ou être rappelé">
   <button type="button" class="btn btn-outline" data-rappel>${ICON.phone} Être rappelé</button>
-  ${pro ? '<a href="#partenariat" class="btn btn-gold">Partenariat</a>' : '<a href="/offres" class="btn btn-gold">Commander</a>'}
+  ${pro ? '<a href="#partenariat" class="btn btn-gold">Partenariat</a>' : `<a href="${/^offres\./.test(fichier || '') ? '#commander' : '/offres'}" class="btn btn-gold">Commander</a>`}
 </div>`;
 }
 

@@ -55,8 +55,8 @@ function corps(t, slug, voisines) {
   const url = SITE + '/ecouter/' + slug;
 
   return `
-  <article class="section ec-page" style="padding-top:8rem;">
-    <div class="wrap wrap-tight">
+  <article class="section ec-page">
+    <div class="wrap ec-large">
 ${DEFS}
 
       <nav class="ec-fil" aria-label="Fil d'Ariane">
@@ -65,20 +65,35 @@ ${DEFS}
         <span>${esc(t.title)}</span>
       </nav>
 
-      <header class="ec-tete reveal in">
-        ${t.photo
-          ? `<div class="ec-sceau ec-sceau-photo" aria-hidden="true"><img src="${esc(t.photo)}" alt="" width="120" height="120" decoding="async"><span>${esc(initiale)}</span></div>`
-          : `<div class="ec-sceau" aria-hidden="true"><span>${esc(initiale)}</span></div>`}
-        <div class="ec-style">${esc(t.style)}${t.lieu ? ' · ' + esc(t.lieu) : ''}</div>
-        <h1 class="ec-titre"><em>${esc(t.title)}</em></h1>
-        <p class="ec-qui">Composé pour ${esc(t.who)}</p>
-      </header>
+      <div class="ec-scene">
+        <button type="button" class="ec-disque" data-disque disabled aria-label="Écouter ${esc(t.title)}">
+          <span class="ec-disque-plat" aria-hidden="true"><i>${t.photo ? `<img src="${esc(t.photo)}" alt="" width="120" height="120" decoding="async">` : esc(initiale)}</i></span>
+          <span class="ec-disque-signe" aria-hidden="true"></span>
+        </button>
+        <div class="ec-mots-tete">
+          <div class="ec-style">${esc(t.style)}${t.lieu ? ' · ' + esc(t.lieu) : ''}</div>
+          <h1 class="ec-titre"><em>${esc(t.title)}</em></h1>
+          <p class="ec-qui">Composé pour ${esc(t.who)}</p>
 
-      <div class="ec-ecoute reveal in reveal-d1">
-        <audio controls preload="metadata" src="/${esc(t.file)}" aria-label="Écouter ${esc(t.title)}"></audio>
-        <p class="ec-note">Œuvre originale, écrite pour une seule personne. Aucun droit SACEM à régler.</p>
+          <div class="lecteur" data-lecteur="${esc(t.title)}">
+            <audio controls preload="metadata" src="/${esc(t.file)}" aria-label="Écouter ${esc(t.title)}"></audio>
+            <div class="lec-corps">
+              <button type="button" class="btn btn-gold btn-lg lec-jouer"><span class="lec-signe" aria-hidden="true"></span><span data-mot>Écouter</span></button>
+              <div class="lec-ligne">
+                <span data-ici>0:00</span>
+                <input type="range" class="lec-barre" min="0" max="1000" value="0" step="1" aria-label="Avancer dans la chanson">
+                <span data-total>–:––</span>
+              </div>
+            </div>
+            <p class="lec-etat" data-etat role="status"></p>
+            <p class="lec-suite">Vous pensez à quelqu'un ? <a href="/offres">Faites composer sa chanson</a>, dès 149 €.</p>
+          </div>
+          <p class="ec-note">Œuvre originale, écrite pour une seule personne. Aucun droit SACEM à régler.</p>
+        </div>
       </div>
 
+    </div>
+    <div class="wrap wrap-tight">
       <div class="ec-partage reveal in reveal-d2"
            data-partage
            data-titre="${esc(t.title)}"
@@ -183,7 +198,7 @@ module.exports = (function () {
         '<meta property="og:audio:type" content="audio/mpeg">',
         `<meta property="music:musician" content="${SITE}/#organisation">`
       ].join('\n'),
-      scripts: ['assets/js/partage.js'],
+      scripts: ['assets/js/partage.js', 'assets/js/lecteur.js'],
       jsonld: [
         P.jsonldFil(t.title, '/ecouter/' + slug),
         {

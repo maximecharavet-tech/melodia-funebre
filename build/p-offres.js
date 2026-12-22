@@ -61,83 +61,10 @@ ${P.pricing('order')}
       </div>
       <div style="margin-top:2.5rem;">${P.trustStrip()}</div>
       <p class="center reveal note" style="margin-top:1rem;">
-        Paiement sécurisé par PayPal · Rétractation 14 jours · TVA non applicable, art. 293 B du CGI
+        Paiement sécurisé par PayPal · Rétractation 14 jours · <a href="#detail" class="lien-or">Comparer les offres en détail</a>
       </p>
     </div>
   </section>
-
-  <!-- ═══ APRÈS LA COMMANDE ═══
-       Une famille en deuil n'achète pas d'abord une prestation : elle
-       achète d'être prise en charge. On lui dit donc, avant qu'elle
-       paie, ce qui va se passer et quand. Chaque délai écrit ici est
-       déjà publié ailleurs sur le site (rappel, entretien, 24 h après
-       l'entretien, révision) — aucun nouveau n'est promis. -->
-  <section class="section section-tight" id="apres-commande">
-    <div class="wrap">
-      <div class="center reveal" style="margin-bottom:2.4rem;">
-        <div class="eyebrow">Après votre commande</div>
-        <h2 class="h-xl">Ce qui se passe,<br><em>et quand.</em></h2>
-        <span class="filet-or" data-filet="centre" aria-hidden="true"></span>
-      </div>
-      <ol class="etapes-apres" data-recueil>
-        <li class="etape-apres" data-recueil-item>
-          <span class="etape-num" aria-hidden="true">I</span>
-          <h3 class="h-lg">Nous vous rappelons</h3>
-          <p>Sous deux heures ouvrées, par la personne qui composera. Vous choisissez le moment de l'entretien.</p>
-        </li>
-        <li class="etape-apres" data-recueil-item>
-          <span class="etape-num" aria-hidden="true">II</span>
-          <h3 class="h-lg">Cinq minutes pour lui</h3>
-          <p>Vous nous parlez de lui ou d'elle : son métier, sa manie, la phrase qu'il répétait. Rien à préparer, rien à écrire.</p>
-        </li>
-        <li class="etape-apres" data-recueil-item>
-          <span class="etape-num" aria-hidden="true">III</span>
-          <h3 class="h-lg">L'œuvre, 24 h après</h3>
-          <p>Vingt-quatre heures après l'entretien, vous recevez la chanson, prête à être diffusée à la cérémonie.</p>
-        </li>
-        <li class="etape-apres" data-recueil-item>
-          <span class="etape-num" aria-hidden="true">IV</span>
-          <h3 class="h-lg">Vous la gardez</h3>
-          <p>Révision incluse dès Prestige. Et si l'œuvre ne vous touche pas, nous la reprenons.</p>
-        </li>
-      </ol>
-      <p class="center note reveal" style="margin-top:2rem;">
-        Vous hésitez entre deux offres ? <button type="button" class="lien-bouton" data-rappel>Être rappelé</button> — nous vous dirons honnêtement laquelle suffit.
-      </p>
-    </div>
-  </section>
-
-  <!-- ═══ COMPARATIF DÉTAILLÉ ═══ -->
-  <section class="section section-light">
-    <div class="wrap">
-      <div class="center reveal" style="margin-bottom:3rem;">
-        <div class="eyebrow">Le détail</div>
-        <h2 class="h-xl">Ce que comprend<br>chaque <em>offre.</em></h2>
-      </div>
-${P.scrollHint()}
-      <div class="compare-wrap reveal" tabindex="0" role="region" aria-label="Détail des trois offres">
-        <table class="compare">
-          <thead><tr><th scope="col"><span class="hors-vue">Ce qui est comparé</span></th><th scope="col">Essentiel<br>149 €</th><th scope="col" class="col-hl">Prestige<br>299 €</th><th scope="col">Mémorial<br>499 €</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Œuvre originale personnalisée</th><td class="yes">✓</td><td class="col-hl yes">✓</td><td class="yes">✓</td></tr>
-            <tr><th scope="row">Entretien téléphonique</th><td class="yes">✓</td><td class="col-hl yes">✓</td><td class="yes">✓</td></tr>
-            <tr><th scope="row">Livraison sous 24 h</th><td class="yes">✓</td><td class="col-hl yes">✓</td><td class="yes">✓</td></tr>
-            <tr><th scope="row">Droits d'usage à vie</th><td class="yes">✓</td><td class="col-hl yes">✓</td><td class="yes">✓</td></tr>
-            <tr><th scope="row">Nombre de versions</th><td>1</td><td class="col-hl">2 au choix</td><td>3 titres</td></tr>
-            <tr><th scope="row">Révisions incluses</th><td class="no">Option 49 €</td><td class="col-hl">1 offerte</td><td class="yes">Illimitées</td></tr>
-            <tr><th scope="row">Version instrumentale</th><td class="no">—</td><td class="col-hl yes">✓</td><td class="yes">✓</td></tr>
-            <tr><th scope="row">Paroles imprimables (PDF)</th><td class="no">—</td><td class="col-hl yes">✓</td><td class="yes">✓</td></tr>
-            <tr><th scope="row">Fichier WAV sans perte</th><td class="no">—</td><td class="col-hl">Sur demande</td><td class="yes">✓</td></tr>
-            <tr><th scope="row">Livret souvenir imprimé</th><td class="no">—</td><td class="col-hl no">—</td><td class="yes">✓</td></tr>
-            <tr><th scope="row">Livraison sous 6 h</th><td>+ 199 €</td><td class="col-hl">+ 199 €</td><td class="yes">Incluse</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-${P.partage('Un hommage musical dès 149 €', "Trois offres, livraison en 24 h, aucun droit SACEM à déclarer.")}
-${P.urgency()}
 
   <!-- ═══ TUNNEL DE COMMANDE ═══ -->
   <section class="section" id="commander">
@@ -276,7 +203,7 @@ ${optionsBloc}
           <!-- Étape 6 -->
           <div class="wz-step">
             <h3 class="wz-title">Tout est prêt.</h3>
-            <p class="wz-sub">Vérifiez le récapitulatif ci-contre, puis réglez en ligne — ou enregistrez et réglez après l'entretien.</p>
+            <p class="wz-sub">Vérifiez votre récapitulatif, puis réglez en ligne — ou enregistrez et réglez après l'entretien.</p>
             <div class="form-msg" id="o-msg"></div>
             <div id="paypal-zone" style="min-height:46px;margin-bottom:1rem;"></div>
             <button class="btn btn-outline btn-block" id="o-submit" type="button" data-act="sendOrder">Enregistrer et régler après l'entretien</button>
@@ -324,6 +251,77 @@ ${optionsBloc}
     </div>
   </section>
 
+  <!-- ═══ APRÈS LA COMMANDE ═══
+       Une famille en deuil n'achète pas d'abord une prestation : elle
+       achète d'être prise en charge. On lui dit donc, avant qu'elle
+       paie, ce qui va se passer et quand. Chaque délai écrit ici est
+       déjà publié ailleurs sur le site (rappel, entretien, 24 h après
+       l'entretien, révision) — aucun nouveau n'est promis. -->
+  <section class="section section-tight" id="apres-commande">
+    <div class="wrap">
+      <div class="center reveal" style="margin-bottom:2.4rem;">
+        <div class="eyebrow">Après votre commande</div>
+        <h2 class="h-xl">Ce qui se passe,<br><em>et quand.</em></h2>
+        <span class="filet-or" data-filet="centre" aria-hidden="true"></span>
+      </div>
+      <ol class="etapes-apres" data-recueil>
+        <li class="etape-apres" data-recueil-item>
+          <span class="etape-num" aria-hidden="true">I</span>
+          <h3 class="h-lg">Nous vous rappelons</h3>
+          <p>Sous deux heures ouvrées, par la personne qui composera. Vous choisissez le moment de l'entretien.</p>
+        </li>
+        <li class="etape-apres" data-recueil-item>
+          <span class="etape-num" aria-hidden="true">II</span>
+          <h3 class="h-lg">Cinq minutes pour lui</h3>
+          <p>Vous nous parlez de lui ou d'elle : son métier, sa manie, la phrase qu'il répétait. Rien à préparer, rien à écrire.</p>
+        </li>
+        <li class="etape-apres" data-recueil-item>
+          <span class="etape-num" aria-hidden="true">III</span>
+          <h3 class="h-lg">L'œuvre, 24 h après</h3>
+          <p>Vingt-quatre heures après l'entretien, vous recevez la chanson, prête à être diffusée à la cérémonie.</p>
+        </li>
+        <li class="etape-apres" data-recueil-item>
+          <span class="etape-num" aria-hidden="true">IV</span>
+          <h3 class="h-lg">Vous la gardez</h3>
+          <p>Révision incluse dès Prestige. Et si l'œuvre ne vous touche pas, nous la reprenons.</p>
+        </li>
+      </ol>
+      <p class="center note reveal" style="margin-top:2rem;">
+        Vous hésitez entre deux offres ? <button type="button" class="lien-bouton" data-rappel>Être rappelé</button> — nous vous dirons honnêtement laquelle suffit.
+      </p>
+    </div>
+  </section>
+
+  <!-- ═══ COMPARATIF DÉTAILLÉ ═══ -->
+  <section class="section section-light" id="detail">
+    <div class="wrap">
+      <div class="center reveal" style="margin-bottom:3rem;">
+        <div class="eyebrow">Le détail</div>
+        <h2 class="h-xl">Ce que comprend<br>chaque <em>offre.</em></h2>
+      </div>
+${P.scrollHint()}
+      <div class="compare-wrap reveal" tabindex="0" role="region" aria-label="Détail des trois offres">
+        <table class="compare">
+          <thead><tr><th scope="col"><span class="hors-vue">Ce qui est comparé</span></th><th scope="col">Essentiel<br>149 €</th><th scope="col" class="col-hl">Prestige<br>299 €</th><th scope="col">Mémorial<br>499 €</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Œuvre originale personnalisée</th><td class="yes">✓</td><td class="col-hl yes">✓</td><td class="yes">✓</td></tr>
+            <tr><th scope="row">Entretien téléphonique</th><td class="yes">✓</td><td class="col-hl yes">✓</td><td class="yes">✓</td></tr>
+            <tr><th scope="row">Livraison sous 24 h</th><td class="yes">✓</td><td class="col-hl yes">✓</td><td class="yes">✓</td></tr>
+            <tr><th scope="row">Droits d'usage à vie</th><td class="yes">✓</td><td class="col-hl yes">✓</td><td class="yes">✓</td></tr>
+            <tr><th scope="row">Nombre de versions</th><td>1</td><td class="col-hl">2 au choix</td><td>3 titres</td></tr>
+            <tr><th scope="row">Révisions incluses</th><td class="no">Option 49 €</td><td class="col-hl">1 offerte</td><td class="yes">Illimitées</td></tr>
+            <tr><th scope="row">Version instrumentale</th><td class="no">—</td><td class="col-hl yes">✓</td><td class="yes">✓</td></tr>
+            <tr><th scope="row">Paroles imprimables (PDF)</th><td class="no">—</td><td class="col-hl yes">✓</td><td class="yes">✓</td></tr>
+            <tr><th scope="row">Fichier WAV sans perte</th><td class="no">—</td><td class="col-hl">Sur demande</td><td class="yes">✓</td></tr>
+            <tr><th scope="row">Livret souvenir imprimé</th><td class="no">—</td><td class="col-hl no">—</td><td class="yes">✓</td></tr>
+            <tr><th scope="row">Livraison sous 6 h</th><td>+ 199 €</td><td class="col-hl">+ 199 €</td><td class="yes">Incluse</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+
   <section class="section section-light">
     <div class="wrap-tight">
       <div class="center reveal" style="margin-bottom:2.5rem;">
@@ -334,7 +332,10 @@ ${optionsBloc}
 ${P.faq(FAQ_OFFRES)}
       </div>
     </div>
-  </section>`,
+  </section>
+
+${P.urgency()}
+${P.partage('Un hommage musical dès 149 €', "Trois offres, livraison en 24 h, aucun droit SACEM à déclarer.")}`,
   inline: `<script>
 /* ═══ ENCAISSEMENT ═══════════════════════════════════════════════
    Trois modes, choisis d'après assets/js/config.js :

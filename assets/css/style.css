@@ -6798,3 +6798,153 @@ a.reg-carte:hover .reg-jouer, a.reg-carte:focus-visible .reg-jouer {
     background: linear-gradient(180deg, rgba(4,4,7,.5) 0, rgba(4,4,7,0) 26%, rgba(4,4,7,0) 50%, rgba(4,4,7,.82) 74%, rgba(4,4,7,1) 100%);
   }
 }
+
+/* ─── 10. La page d'une œuvre : le disque d'or ─── */
+.ec-page { padding-top: clamp(6.5rem, 11vw, 9rem); position: relative; overflow: hidden; isolation: isolate; }
+.ec-page::before {
+  content: ''; position: absolute; inset: 0 0 auto; height: 46rem; z-index: -1; pointer-events: none;
+  background: radial-gradient(60% 70% at 26% 42%, rgba(201,168,76,.17), transparent 70%);
+}
+.site .ec-fil { letter-spacing: 0; font-size: 0.98rem; margin-bottom: clamp(1.4rem, 3vw, 2.6rem); }
+.ec-scene { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(2rem, 6vw, 5.5rem); align-items: center; }
+.ec-disque { position: relative; display: block; width: 100%; max-width: 27rem; aspect-ratio: 1; margin: 0 auto; border-radius: 50%; }
+.ec-disque-plat {
+  position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center;
+  background:
+    repeating-radial-gradient(circle at 50% 50%, rgba(60,42,8,.34) 0 1px, transparent 1px 5px),
+    conic-gradient(from 20deg, #8a6f2c, #f3dd97 9%, #a4853a 20%, #6d5520 32%, #e9cf82 46%, #94772f 57%, #f0d88f 69%, #7b6126 82%, #c9a84c 92%, #8a6f2c);
+  box-shadow: 0 30px 80px -10px rgba(0,0,0,.9), inset 0 0 0 1px rgba(255,236,180,.35), inset 0 0 40px rgba(60,42,8,.5);
+}
+.ec-disque-plat i {
+  display: grid; place-items: center; width: 34%; aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+  background: #0b0a0d; box-shadow: 0 0 0 5px rgba(20,14,2,.55), 0 0 0 6px rgba(243,221,151,.5);
+}
+.ec-disque-plat img { width: 100%; height: 100%; object-fit: cover; }
+.ec-disque-signe {
+  position: absolute; left: 50%; top: 50%; width: 22%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 50%; background: rgba(4,4,7,.86); border: 1px solid rgba(227,201,119,.7); transition: transform var(--t-fast) var(--ease), opacity var(--t-fast);
+}
+.ec-disque-signe::before, .lec-signe::before { content: ''; position: absolute; inset: 0; margin: auto; background: currentColor; clip-path: polygon(22% 8%, 92% 50%, 22% 92%); }
+.ec-disque-signe { color: var(--or-bright); }
+.ec-disque-signe::before { width: 38%; height: 38%; }
+.ec-disque:hover .ec-disque-signe { transform: translate(-50%, -50%) scale(1.08); }
+.ec-disque.joue .ec-disque-signe { opacity: 0; }
+.ec-disque.joue:hover .ec-disque-signe, .ec-disque.joue:focus-visible .ec-disque-signe { opacity: 1; }
+.ec-disque.joue .ec-disque-signe::before, .joue .lec-signe::before { clip-path: polygon(16% 8%, 40% 8%, 40% 92%, 16% 92%, 16% 8%, 60% 8%, 84% 8%, 84% 92%, 60% 92%, 60% 8%); }
+.ec-disque:focus-visible { outline-offset: 8px; border-radius: 50%; }
+.ec-disque-plat { animation: disqueTourne 9s linear infinite paused; }
+.ec-disque.joue .ec-disque-plat { animation-play-state: running; }
+@keyframes disqueTourne { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ec-disque-plat { animation: none; } }
+.ec-page .ec-titre { font-size: clamp(2.5rem, 5.4vw, 4.6rem); }
+.lecteur { margin-top: 2rem; }
+.lecteur audio { width: 100%; }
+.lecteur.pret audio, .lec-corps, .lec-suite { display: none; }
+.lecteur.pret .lec-corps { display: grid; gap: 1.3rem; }
+.lec-jouer { justify-self: start; min-width: 12.5rem; }
+.lec-signe { position: relative; width: 15px; height: 15px; flex: none; }
+.lec-ligne { display: flex; align-items: center; gap: 0.9rem; color: var(--bone); font-size: 0.98rem; font-variant-numeric: tabular-nums; }
+.lec-ligne span { flex: none; min-width: 2.4rem; }
+.lec-barre { --p: 0%; flex: 1; min-width: 0; height: 32px; appearance: none; -webkit-appearance: none; background: none; cursor: pointer; }
+.lec-barre::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--or-bright) var(--p), rgba(242,239,232,.28) var(--p)); }
+.lec-barre::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--or-bright) var(--p), rgba(242,239,232,.28) var(--p)); }
+.lec-barre::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border-radius: 50%; background: var(--or-bright); border: 3px solid var(--ink); box-shadow: 0 0 0 1px var(--or-bright); }
+.lec-barre::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--or-bright); border: 3px solid var(--ink); box-shadow: 0 0 0 1px var(--or-bright); }
+.lec-etat { color: #fca5a5; }
+.lec-etat:empty { display: none; }
+.lecteur.finie .lec-suite { display: block; margin-top: 1.2rem; padding: 1rem 1.2rem; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--paper); font-size: 1.08rem; animation: wzIn var(--t-mid) var(--ease); }
+.lec-suite a { color: var(--or-bright); text-decoration: underline; text-underline-offset: 0.25em; }
+.site .ec-note { text-align: left; text-transform: none; letter-spacing: 0; font-size: 0.98rem; color: var(--ash); margin-top: 1.4rem; }
+@media (max-width: 760px) {
+  .ec-page { padding-top: 5.6rem; }
+  .ec-scene { grid-template-columns: minmax(0, 1fr); gap: 1.7rem; }
+  .ec-disque { max-width: min(62vw, 34vh); }
+  .ec-mots-tete { text-align: center; }
+  .lec-jouer { justify-self: stretch; }
+  .lec-ligne span:last-child { text-align: right; }
+  .site .ec-note { text-align: center; }
+}
+
+/* ─── 11. Les formulaires sombres : des champs qu'on voit ─── */
+.site .field-label { font-size: 1rem; letter-spacing: 0; text-transform: none; color: var(--paper); font-weight: 400; }
+.site .field-input, .site .field-area, .site .field-select { font-size: 1.05rem; font-weight: 400; border-radius: 5px; min-height: 50px; }
+.site :not(.section-light):not(.contact-carte) > .card .field-input, .site .wizard .field-input, .site .wizard .field-area, .site .wizard .field-select,
+.site .field-input, .site .field-area, .site .field-select { border-color: #787262; background-color: rgba(255, 255, 255, 0.05); }
+.site .field-input:focus, .site .field-area:focus, .site .field-select:focus { border-color: var(--or-bright); box-shadow: 0 0 0 3px rgba(201, 168, 76, 0.25); }
+.site .field-input.invalid, .site .field-area.invalid, .site .field-select.invalid { border-color: var(--red); }
+.site .field-err, .site .field-hint { font-size: 0.96rem; }
+.site .section-light .field-label { color: var(--ivory-ink); }
+.site .section-light .field-input, .site .section-light .field-area, .site .section-light .field-select { background-color: #fff; border-color: #a39b86; }
+.site .contact-carte .field-label { color: var(--ivory-ink); font-weight: 500; }
+.site .contact-carte .field-input, .site .contact-carte .field-area { background-color: #fff; border-color: #a39b86; }
+.site .contact-carte .field-input:focus, .site .contact-carte .field-area:focus { border-color: var(--or-deep); }
+.site .contact-carte .invalid { border-color: #b3261e; }
+.site .check { font-size: 1rem; min-height: 32px; }
+.site .check.manque { color: #fca5a5; }
+.site .check.manque input { outline: 2px solid var(--red); outline-offset: 2px; }
+.site .wz-label, .site .choice-sub { letter-spacing: 0; text-transform: none; font-size: 0.92rem; }
+.site .wz-title { font-size: clamp(1.7rem, 3vw, 2.2rem); }
+.site .opt-titre { font-size: 1.05rem; }
+.site .opt-aide, .site .opts-sous { font-size: 0.96rem; }
+.site .opts-titre { font-size: 1.05rem; letter-spacing: 0; text-transform: none; color: var(--paper); }
+.site .wz-total span, .site .wz-recap-head { letter-spacing: 0; text-transform: none; font-size: 1.05rem; }
+.site .price ul li.muted::before { width: 9px; height: 0; border-left: 0; border-bottom-width: 1.5px; transform: none; top: 0.75em; }
+
+/* ─── 12. Menu et film au téléphone ─── */
+.menu-ouvert .hero-regie { display: none !important; }
+@media (max-width: 860px) {
+  .hero-chapitres { display: none; }
+  .site .nav-mobile .nm-direct { color: var(--bone); }
+}
+
+/* ─── 13. Pied de page ─── */
+.site .footer h2 { font-size: 1.05rem; letter-spacing: 0; text-transform: none; color: var(--paper); font-weight: 500; }
+.site .footer-tag, .site .footer-links a, .site .footer-links .lien-rappel, .site .footer-index a { font-size: 1rem; }
+.site .footer-baseline, .site .footer-bottom, .site .footer-legal a, .site .signature-role, .site .propulse-mots, .site .scroll-hint { letter-spacing: 0; text-transform: none; font-size: 0.96rem; }
+.site .footer-index { padding-top: 0.6rem; }
+.footer-index summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--bone); font-size: 1.02rem; list-style: none; }
+.footer-index summary::-webkit-details-marker { display: none; }
+.footer-index summary::after { content: ''; width: 9px; height: 9px; border-right: 1.5px solid var(--or); border-bottom: 1.5px solid var(--or); transform: rotate(45deg); margin-right: 6px; flex: none; }
+.footer-index details[open] summary::after { transform: rotate(-135deg); }
+.footer-index summary:hover { color: var(--or-bright); }
+.footer-index ul { padding: 0.8rem 0 1rem; }
+@media (max-width: 560px) {
+  .site .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.8rem 1.2rem; margin-bottom: 1.6rem; }
+  .site .footer-grid > :first-child, .site .footer-grid > :last-child { grid-column: 1 / -1; }
+  .footer-index ul { columns: 1; }
+  .footer-index li { margin-bottom: 0; }
+  .footer-index a { display: inline-flex; align-items: center; min-height: 40px; }
+}
+/* Une ouverture sans image ne doit pas toucher la section suivante. */
+.page-head:not(.tete-image) { padding-bottom: clamp(2rem, 4vw, 3.5rem); }
+
+/* ─── 14. Finitions ─── */
+.site .nav-mobile .nav-mobile-cta .btn { font-family: var(--ff-b); font-size: 1.02rem; text-align: center; justify-content: center; border-bottom-width: 1px; }
+.site .nav-mobile .btn-gold, .site .nav-mobile .btn-gold:hover { color: #120e04; padding-left: 1rem; }
+.site .nav-mobile .btn-outline { border: 1px solid var(--line-strong); color: var(--or-bright); }
+/* Le raccourci des professionnels se posait sur « Continuer ». */
+.en-commande .pro-flottant { opacity: 0; visibility: hidden; pointer-events: none; }
+.site .pa-libelle { font-family: var(--ff-d); font-size: 1.5rem; letter-spacing: 0; text-transform: none; color: var(--paper); }
+.site .pa-dit, .site .pa-insta { font-size: 1rem; }
+.site .pa-bouton { letter-spacing: 0; text-transform: none; font-size: 1rem; border-color: rgba(201, 168, 76, 0.3); }
+.site .pa-bouton span { font-size: 1rem; }
+.ec-page .ec-partage { margin-top: clamp(2.6rem, 6vw, 4.5rem); padding-top: 2.2rem; border-top: 1px solid var(--line-soft); }
+.lec-barre:focus-visible { outline: none; }
+.lec-barre:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 1px var(--or-bright), 0 0 0 6px rgba(227, 201, 119, 0.45); }
+.lec-barre:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 1px var(--or-bright), 0 0 0 6px rgba(227, 201, 119, 0.45); }
+@media (max-width: 560px) {
+  .site .footer-grid > :last-child { grid-column: auto; }
+  .site .footer-social span { display: none; }
+}
+.site .nav-mobile .btn-gold, .site .nav-mobile .btn-gold:hover, .site .nav-mobile .btn-outline { padding-inline: 1rem; }
+@media (max-width: 860px) {
+  /* Au téléphone, le récapitulatif tient en deux lignes : offre, total. */
+  .site .wz-recap { padding: 0.9rem 1.2rem; }
+  .site .wz-recap-head { display: none; }
+  .site .wz-recap .wz-recap-head + .wz-line { display: flex; border: 0; padding: 0; }
+  .site .wz-recap .wz-total { border: 0; margin: 0; padding: 0; }
+  .site .wz-total b { font-size: 1.7rem; }
+}
+.site .part-choix span { letter-spacing: 0; text-transform: none; font-size: 1rem; color: var(--paper); border-color: #787262; }
+.site .part-choix input:checked + span { color: var(--or-bright); border-color: var(--or-bright); }
+.site #form-partenariat ::placeholder { color: var(--ash); }

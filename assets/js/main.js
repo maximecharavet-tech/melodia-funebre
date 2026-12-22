@@ -328,6 +328,7 @@
   if (burger && mob) {
     var setMenu = function (open) {
       mob.classList.toggle('open', open);
+      document.body.classList.toggle('menu-ouvert', open);
       burger.setAttribute('aria-expanded', open ? 'true' : 'false');
       document.body.style.overflow = open ? 'hidden' : '';
     };
@@ -493,11 +494,16 @@
   if (sticky) {
     document.body.classList.add('has-sticky-cta');
     var footer = $('.footer');
+    /* Pendant la commande, « Commander » n'a plus rien à proposer. */
+    var tunnel = document.getElementById('commander');
     var onCta = function () {
       var past = window.scrollY > 620;
       /* On l'escamote au-dessus du pied de page pour ne pas masquer les mentions */
       var nearFoot = footer && footer.getBoundingClientRect().top < window.innerHeight - 40;
-      sticky.classList.toggle('show', past && !nearFoot);
+      var r = tunnel && tunnel.getBoundingClientRect();
+      var enCommande = r && r.top < window.innerHeight * 0.7 && r.bottom > window.innerHeight * 0.3;
+      sticky.classList.toggle('show', past && !nearFoot && !enCommande);
+      document.body.classList.toggle('en-commande', !!enCommande);
     };
     onCta();
     window.addEventListener('scroll', onCta, { passive: true });

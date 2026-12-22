@@ -108,10 +108,24 @@
       nd.classList.toggle('done', i < idx);
     });
     paintRecap();
-    var top = wizard.getBoundingClientRect().top + window.scrollY - 100;
-    window.scrollTo({ top: top, behavior: 'smooth' });
-    var first = steps[idx].querySelector('input:not([type=hidden]), textarea, select, .choice');
-    if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 340);
+    /* Le focus posé pendant le défilement le faisait dépasser sa cible :
+       sur téléphone, on arrivait sous le premier champ, celui qui est
+       obligatoire. Le focus ne déplace donc plus la page, et la position
+       est revérifiée une fois le mouvement fini. */
+    var calme = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var monter = function (doux) {
+      window.scrollTo({ top: wizard.getBoundingClientRect().top + window.scrollY - 90, behavior: doux && !calme ? 'smooth' : 'instant' });
+    };
+    var etape = idx;
+    monter(true);
+    var first = steps[idx].querySelector('input:not([type=hidden]):not([type=checkbox]), textarea, select, .choice');
+    setTimeout(function () {
+      if (idx !== etape) return;
+      if (Math.abs(wizard.getBoundingClientRect().top - 90) > 12) monter(false);
+      /* Au doigt, donner le focus ouvrirait le clavier par-dessus les
+         questions avant qu'on les ait lues. */
+      if (first && matchMedia('(pointer: fine)').matches) first.focus({ preventScroll: true });
+    }, calme ? 60 : 900);
   }
 
   /* ═══ Validation ═══ */
@@ -138,11 +152,20 @@
       if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(state.email.trim())) { fail($('#o-email'), 'Adresse email invalide.'); ok = false; }
       if (!state.consent) {
         var box = $('#o-consent');
-        if (box) { box.parentNode.style.color = 'var(--red)'; }
+        if (box) {
+          box.parentNode.classList.add('manque');
+          box.addEventListener('change', function () { box.parentNode.classList.remove('manque'); }, { once: true });
+        }
         ok = false;
       }
     }
-    if (!ok && window.melodiaToast) window.melodiaToast('Merci de compléter les champs signalés.');
+    if (!ok) {
+      var faute = steps[n].querySelector('.invalid') || $('#o-consent');
+      if (faute) {
+        faute.focus({ preventScroll: true });
+        faute.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    }
     return ok;
   }
 
