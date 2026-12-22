@@ -164,7 +164,7 @@ ${P.oeuvres('hommage')}
         <h2 class="h-xl">Une œuvre,<br><em>une seule fois.</em></h2>
         <p class="lead" style="margin:1.6rem auto 0;max-width:60ch;">
           Vous venez d'écouter {{HOMMAGES}} hommages. Aucun ne ressemble à un autre, et aucun
-          n'existait avant qu'une famille ne décroche son téléphone.</p>
+          n'existait avant qu'une famille ne nous parle de quelqu'un.</p>
       </div>
       <div class="grid-4" data-cascade>
         <div class="card card-lift reveal">
@@ -210,20 +210,20 @@ ${P.oeuvres('hommage')}
         <h2 class="h-xl">Trois actes,<br>et <em>rien à préparer.</em></h2>
       </div>
       <div class="grid-3">
-        <div class="card card-lift reveal">
-          <div class="card-icon">${ICON.phone}</div>
+        <div class="card card-lift carte-scene reveal">
+          <img src="assets/img/tetes/carnet-760.webp" alt="Un carnet ouvert sous une lampe, prêt à recevoir les souvenirs" width="760" height="570" loading="lazy" decoding="async">
           <h3 class="h-lg">I · La confidence</h3>
           <p>Cinq questions, cinq minutes, au téléphone. Vous nous confiez qui il était : ses gestes, ses manies, l'anecdote qui le résume. Nous posons les questions, vous n'avez rien à rédiger.</p>
           <div class="mono" style="margin-top:1.2rem;">Jour 1 · 5 minutes</div>
         </div>
-        <div class="card card-lift reveal">
-          <div class="card-icon">${ICON.pen}</div>
+        <div class="card card-lift carte-scene reveal">
+          <img src="assets/img/tetes/piano-760.webp" alt="Un piano et une partition encore blanche" width="760" height="570" loading="lazy" decoding="async">
           <h3 class="h-lg">II · La composition</h3>
           <p>Vos mots deviennent couplets et refrain. La mélodie s'écrit dans le style qui lui ressemble. Chaque étape est relue, corrigée et validée à la main par la maison avant d'aller plus loin.</p>
           <div class="mono" style="margin-top:1.2rem;">Jour 1 · quelques heures</div>
         </div>
-        <div class="card card-lift reveal">
-          <div class="card-icon">${ICON.gift}</div>
+        <div class="card card-lift carte-scene reveal">
+          <img src="assets/img/tetes/seuil-760.webp" alt="Une famille entre dans la salle de cérémonie" width="760" height="570" loading="lazy" decoding="async">
           <h3 class="h-lg">III · La transmission</h3>
           <p>Sous vingt-quatre heures, l'œuvre vous est remise : diffusable à la cérémonie, copiable pour toute la famille, conservée pour les générations suivantes.</p>
           <div class="mono" style="margin-top:1.2rem;">Jour 2 · livraison</div>
@@ -272,7 +272,7 @@ ${P.testimonials()}
   <section class="quote-band a-rosace">
     <div class="orn-rosace-hote" data-orn-rosace="citation" data-orn-traits="3"></div>
     <div class="wrap reveal">
-      <p>« La musique commence là où s'arrête<br>le pouvoir des mots. »</p>
+      <p>« La musique commence là où s'arrête <br>le pouvoir des mots. »</p>
       <cite>Richard Wagner</cite>
     </div>
   </section>
@@ -350,14 +350,15 @@ ${P.chaineQR()}
           <p class="lead" style="margin-top:1.2rem;">Melodia Funèbre existe pour corriger cela : composer, pour chaque personne qui s'en va, la chanson qu'elle méritait.</p>
           <a href="/processus" class="btn btn-outline" style="margin-top:2rem;">Comment nous procédons</a>
         </div>
-        <div class="reveal reveal-d1">
-          <div class="grid-2 chiffres-2" style="gap:0;">
-            <div class="stat" style="border-right:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);"><div class="stat-num"><span data-count="24" data-suffix="h">24h</span></div><div class="stat-label">De l'entretien à l'œuvre</div></div>
-            <div class="stat" style="border-bottom:1px solid var(--line-soft);"><div class="stat-num"><span data-count="0" data-suffix="€">0€</span></div><div class="stat-label">Droits SACEM</div></div>
-            <div class="stat" style="border-right:1px solid var(--line-soft);"><div class="stat-num"><span data-count="100" data-suffix="%">100%</span></div><div class="stat-label">Œuvre originale</div></div>
-            <div class="stat"><div class="stat-num">∞</div><div class="stat-label">À vous, à vie</div></div>
-          </div>
-        </div>
+        <figure class="maison-photo reveal reveal-d1">
+          <img src="assets/img/tetes/mains-1280.webp" alt="Deux mains sur le clavier d'un piano, dans une lumière chaude" width="1280" height="720" loading="lazy" decoding="async">
+        </figure>
+      </div>
+      <div class="maison-chiffres reveal">
+        <div class="stat"><div class="stat-num"><span data-count="24" data-suffix="h">24h</span></div><div class="stat-label">De l'entretien à l'œuvre</div></div>
+        <div class="stat"><div class="stat-num"><span data-count="0" data-suffix="€">0€</span></div><div class="stat-label">Droits SACEM</div></div>
+        <div class="stat"><div class="stat-num"><span data-count="100" data-suffix="%">100%</span></div><div class="stat-label">Œuvre originale</div></div>
+        <div class="stat"><div class="stat-num">∞</div><div class="stat-label">À vous, à vie</div></div>
       </div>
     </div>
   </section>
@@ -391,21 +392,21 @@ ${P.faq(null, true)}
       <div class="center reveal" style="margin-bottom:2.4rem;">
         <div class="eyebrow">Nos guides</div>
         <h2 class="h-xl">Ce qu'il faut savoir,<br><em>même sans nous.</em></h2>
-        <p class="lead" style="margin:1.2rem auto 0;max-width:56ch;">Trois questions reviennent dans presque tous nos appels. Nous y avons répondu en entier, pour les familles qui ne feront jamais appel à nous comme pour les autres.</p>
+        <p class="lead" style="margin:1.2rem auto 0;max-width:56ch;">Trois questions reviennent dans presque toutes les demandes. Nous y avons répondu en entier, pour les familles qui ne feront jamais appel à nous comme pour les autres.</p>
       </div>
       <div class="grid-3">
-        <a href="/musique-obseques" class="card card-lift reveal">
-          <div class="card-icon">${ICON.note}</div>
+        <a href="/musique-obseques" class="card card-lift carte-scene reveal">
+          <img src="assets/img/tetes/fenetre-760.webp" alt="" width="760" height="570" loading="lazy" decoding="async">
           <h3 class="h-lg">Quelle musique pour un enterrement</h3>
           <p>Combien de morceaux, à quel moment, comment choisir sans se tromper — et les vérifications qui évitent l'accident du jour même.</p>
         </a>
-        <a href="/musique-cremation" class="card card-lift reveal">
-          <div class="card-icon">${ICON.clock}</div>
+        <a href="/musique-cremation" class="card card-lift carte-scene reveal">
+          <img src="assets/img/tetes/vinyles-760.webp" alt="" width="760" height="570" loading="lazy" decoding="async">
           <h3 class="h-lg">La musique en crémation</h3>
           <p>Le créneau qui commande tout, et cet instant qui n'existe nulle part ailleurs : la disparition du cercueil.</p>
         </a>
-        <a href="/musique-sacem-obseques" class="card card-lift reveal">
-          <div class="card-icon">${ICON.shield}</div>
+        <a href="/musique-sacem-obseques" class="card card-lift carte-scene reveal">
+          <img src="assets/img/tetes/partition-760.webp" alt="" width="760" height="570" loading="lazy" decoding="async">
           <h3 class="h-lg">Droits d'auteur et obsèques</h3>
           <p>A-t-on le droit de passer cette chanson ? Qui déclare quoi, à l'église, au crématorium — et les deux cas où cela vous concerne vraiment.</p>
         </a>

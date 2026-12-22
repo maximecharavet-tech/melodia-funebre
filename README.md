@@ -126,6 +126,7 @@ Sans configuration, la demande ouvre la messagerie du visiteur avec un message p
 |---|---|
 | `RESEND_API_KEY` | `re_…` |
 | `LEAD_TO` | `contact@melodia-funebre.fr` |
+| `CONTACT_TO` | `julie@melodia-funebre.fr` (formulaire de la page Contact, facultatif) |
 | `LEAD_FROM` | `Melodia <notifications@melodia-funebre.fr>` |
 
 4. **Redeploy**

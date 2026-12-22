@@ -252,7 +252,7 @@ function filtresVitrine() {
   if (styles.length < 2) return '';
   const n = (st) => O.filter((o) => !st || o.style === st).length;
   return `<button type="button" class="cat-filtre actif" data-filtre="" aria-pressed="true">Tout <span>${O.length}</span></button>` +
-    styles.map((st) => `<button type="button" class="cat-filtre" data-filtre="${st.replace(/"/g, '&quot;')}" aria-pressed="false">${st} <span>${n(st)}</span></button>`).join('');
+    styles.map((st) => `<button type="button" class="cat-filtre" data-filtre="${st.replace(/"/g, '&quot;')}" aria-pressed="false">${st}${n(st) > 1 ? ` <span>${n(st)}</span>` : ''}</button>`).join('');
 }
 function vitrineBarre() {
   const filtres = filtresVitrine();
@@ -580,7 +580,7 @@ function partage(titre, texte) {
       <div class="partage" data-partage data-titre="${t}" data-texte="${d}">
         <div class="partage-tete">
           <span class="partage-orn" aria-hidden="true"></span>
-          <p>Ce service est si récent que personne ne pense à le chercher.<br><b>Faites-le connaître à qui en aurait besoin.</b></p>
+          <p><b>Quelqu'un que vous connaissez en aurait besoin ?</b><br>Peu de familles savent que cela existe. Partagez cette page.</p>
         </div>
         <div class="partage-liens">
           <button type="button" class="partage-r partage-natif" data-natif hidden aria-label="Partager">

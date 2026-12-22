@@ -8,12 +8,11 @@ module.exports = {
   desc: "Entretien de cinq minutes, écriture des paroles, composition, relecture humaine, livraison en 24 h. Ce que nous demandons, ce que nous garantissons.",
   jsonld: [P.jsonldProcessus, P.jsonldFil('Le processus', '/processus')],
   body: `
-  <section class="section a-rosace" style="padding-top:9rem;padding-bottom:0;">
-    <div class="orn-rosace-hote" data-orn-rosace="processus" data-orn-traits="3"></div>
+  <section class="section" style="padding-top:9rem;padding-bottom:0;">
     <div class="wrap">
       <div class="eyebrow reveal in">Le processus</div>
       <h1 class="h-hero reveal in reveal-d1">De cinq questions<br>à une <em>œuvre.</em></h1>
-      <p class="lead reveal in reveal-d2" style="margin-top:1.8rem;">Vous n'avez rien à préparer, rien à rédiger, rien à installer. Vous racontez, nous composons. Voici exactement ce qui se passe entre votre appel et la cérémonie.</p>
+      <p class="lead reveal in reveal-d2" style="margin-top:1.8rem;">Vous n'avez rien à préparer, rien à rédiger, rien à installer. Vous racontez, nous composons. Voici exactement ce qui se passe entre votre premier message et la cérémonie.</p>
     </div>
   </section>
 
@@ -28,9 +27,9 @@ module.exports = {
       </div>
       <div class="steps">
         <div class="step reveal">
-          <div class="step-dot" data-orn-sceau="Vous nous appelez, ou vous commandez en ligne">1</div>
+          <div class="step-dot" data-orn-sceau="Vous nous écrivez, ou vous commandez en ligne">1</div>
           <div class="step-body">
-            <h3>Vous nous appelez, ou vous commandez en ligne</h3>
+            <h3>Vous nous écrivez, ou vous commandez en ligne</h3>
             <p>Trois minutes suffisent pour lancer la commande : l'offre, le prénom du défunt, vos coordonnées. Si la cérémonie est imminente, dites-le : nous basculons immédiatement en priorité.</p>
             <span class="step-time">Immédiat</span>
           </div>
@@ -125,9 +124,6 @@ ${P.urgency()}
         <div class="card card-lift reveal"><div class="card-icon">${ICON.lock}</div><h3 class="h-lg">Vos confidences protégées</h3><p>Ce que vous nous racontez sert à composer, rien d'autre. Aucune diffusion, aucune revente, aucune publication sans votre accord écrit.</p></div>
         <div class="card card-lift reveal"><div class="card-icon">${ICON.note}</div><h3 class="h-lg">Une relecture humaine</h3><p>Chaque hommage est écouté en entier par la maison avant l'envoi. Ce contrôle n'est jamais sauté, même dans l'urgence.</p></div>
       </div>
-${P.afficheCampagne('chaque-vie-sa-melodie',
-  'Une pianiste de dos devant un piano \u00e0 queue, face \u00e0 une baie ouverte sur la mer au soleil couchant',
-  'Au bout de ces six engagements, il y a quelqu\u2019un qui joue. C\u2019est tout ce que la maison fabrique : une pi\u00e8ce \u00e9crite pour une seule personne.')}
     </div>
   </section>
 

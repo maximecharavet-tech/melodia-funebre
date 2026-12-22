@@ -40,7 +40,7 @@
    mégaoctets sur le forfait de quelqu'un qui voulait lire une page.
    ═══════════════════════════════════════════════════════════════ */
 
-const VERSION = '671c1376d0';
+const VERSION = '692bb6c06c';
 const COQUILLE = 'melodia-coquille-' + VERSION;
 const ACTIFS   = 'melodia-actifs-'   + VERSION;
 const SONS     = 'melodia-sons-'     + VERSION;
@@ -62,9 +62,16 @@ const PRECHARGE = [
   "/404",
   "/assets/img/icons/icon-48.png?v=08368217",
   "/assets/img/icons/icon-180.png?v=77f4ddbf",
-  "/assets/css/style.min.css?v=a9059d9b",
+  "/assets/css/style.min.css?v=63f9eb96",
   "/assets/img/intro-logo-360.webp?v=f1f2e4f6",
   "/assets/img/logo-melodia-160.webp?v=d5ed7d92",
+  "/assets/img/tetes/carnet-760.webp?v=e7655134",
+  "/assets/img/tetes/piano-760.webp?v=96686c07",
+  "/assets/img/tetes/seuil-760.webp?v=4612fc73",
+  "/assets/img/tetes/mains-1280.webp?v=51c9876b",
+  "/assets/img/tetes/fenetre-760.webp?v=b04c5edf",
+  "/assets/img/tetes/vinyles-760.webp?v=06e34a20",
+  "/assets/img/tetes/partition-760.webp?v=db0c917e",
   "/assets/img/maxime-128.webp?v=59ad45f3",
   "/assets/img/hyper-engine-80.webp?v=0f6180f0",
   "/assets/js/content.js?v=40d65c2c",
@@ -75,7 +82,7 @@ const PRECHARGE = [
   "/assets/js/ornements.js?v=b37cef91",
   "/assets/js/motion.js?v=59d24715",
   "/assets/js/hero-film.js?v=6e0c662c",
-  "/assets/js/catalogue.js?v=cd39baf4",
+  "/assets/js/catalogue.js?v=621fbb84",
   "/assets/js/vendor/motion-mini-14.12.min.js?v=c2bb143b",
   "/assets/js/recueil.js?v=8f46517e",
   "/assets/js/lumiere-3d.js?v=0bf7cd76",

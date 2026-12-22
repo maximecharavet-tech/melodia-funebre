@@ -120,7 +120,8 @@ const MENU = [
       ['/hyper-ai-engine', 'Hyper A.I Engine', 'Ce qui compose avec nous'],
       ['/application', 'L’application', 'Melodia dans votre poche'],
       ['/#faq', 'Questions fréquentes'],
-      ['/contact', 'Nous écrire']] }] }
+      ['/contact', 'Nous écrire']] }] },
+  { href: '/contact', label: 'Contact' }
 ];
 
 /* Les pages piliers et les pages de situation, dans le pied de chaque
@@ -164,6 +165,7 @@ function megaPanneau(g) {
 }
 
 const ICON = {
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l7 3v6c0 4.2-2.9 7.8-7 9-4.1-1.2-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
   note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>',
@@ -492,7 +494,7 @@ function stickyCta(fichier) {
    Discret et unique : deux boutons flottants concurrents se neutralisent
    l'un l'autre. Il ne s'affiche pas sur la page qui lui est destinée. */
 function boutonPro(fichier) {
-  if (/^(professionnels|compte|espace|404)\./.test(fichier || '')) return '';
+  if (/^(professionnels|contact|compte|espace|404)\./.test(fichier || '')) return '';
   /* Ce raccourci flotte au-dessus de la page, hors de l'en-tête comme
      du pied : sans repère propre, un lecteur d'écran qui parcourt la
      page par ses régions ne le rencontre jamais — il n'appartient à
@@ -608,10 +610,10 @@ function page(p) {
 <head>
 ${head(p)}
 </head>
-<body>
+<body class="site">
 ${p.intro ? intro() + '\n' : ''}${nav(/hero-video/.test(p.body || ''))}
 <main id="main">
-${p.body}
+${require('./tetes.js').habiller(p.file, p.body)}
 </main>
 <div class="orn-portee-hote orn-portee-pied" data-orn-portee="${(p.file || 'page').replace(/\.html$/, '')}"></div>
 ${footer()}

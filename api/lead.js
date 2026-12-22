@@ -11,9 +11,34 @@
 //   COURRIER_FROM     expéditeur transactionnel vérifié chez Resend
 //                     ex. Melodia <bonjour@envoi.melodia-funebre.fr>
 //                     à défaut, LEAD_FROM est utilisé
+//   CONTACT_TO        qui reçoit le formulaire de la page Contact
+//                     (facultatif : Julie par défaut)
 // ═══════════════════════════════════════════════════════════════
 
-import { envoyer, expediteurCourrier, boiteMaison, entetesOrigine, origineAutorisee } from './_courrier.js';
+import { envoyer, expediteurCourrier, boiteMaison, entetesOrigine, origineAutorisee, valideEmail, carteVisite } from './_courrier.js';
+
+/* Le formulaire de la page Contact arrive chez Julie. La boîte de la
+   maison en reçoit une copie cachée : si sa messagerie tombe en panne,
+   le message d'une famille n'est pas perdu. */
+const JULIE = {
+  nom: 'Julie Serve',
+  role: 'Directrice marketing & commerciale',
+  email: 'julie@melodia-funebre.fr',
+  photo: '/assets/img/equipe/julie-serve.jpg'
+};
+export function destinatairesContact(maison = boiteMaison()) {
+  const a = String(process.env.CONTACT_TO || JULIE.email).split(',').map((s) => s.trim()).filter(Boolean);
+  const vus = a.map((x) => x.toLowerCase());
+  return { a, copie: maison.filter((x) => !vus.includes(x.toLowerCase())) };
+}
+
+/* L'accusé de réception part vers une adresse tapée par un inconnu : le
+   prénom n'y est repris que s'il ressemble à un prénom, jamais à un lien
+   ni à une phrase. */
+export function nomPourAccuse(nom) {
+  const n = String(nom || '').trim();
+  return n.length <= 60 && /^[\p{L}\p{M}' ’.-]+$/u.test(n) && !/www|\.[a-z]{2,}/i.test(n) ? n : '';
+}
 
 const TITRES = {
   rappel: 'Demande de rappel',
@@ -60,7 +85,10 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(origineAutorisee(req) ? 204 : 403).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST uniquement' });
 
-  const dest = boiteMaison();
+  const d = req.body || {};
+  const type = TITRES[d.type] ? d.type : 'contact';
+  const contact = type === 'contact' ? destinatairesContact() : null;
+  const dest = contact ? contact.a : boiteMaison();
   const exp = expediteurCourrier();
   if (!process.env.RESEND_API_KEY || !dest.length || !exp) {
     return res.status(503).json({
@@ -76,8 +104,9 @@ export default async function handler(req, res) {
     return res.status(429).json({ error: 'Trop de demandes en peu de temps. Réessayez dans dix minutes, ou écrivez-nous.', code: 'TROP_DE_DEMANDES' });
   }
 
-  const d = req.body || {};
-  const type = TITRES[d.type] ? d.type : 'contact';
+  /* Le champ piège : invisible à l'écran, un robot le remplit. On lui
+     répond que tout va bien, et rien ne part. */
+  if (borne(d.site_web, 10)) return res.status(200).json({ ok: true });
 
   /* La demande d'une pompe funèbre porte d'autres noms de champs que
      celle d'une famille : « contact » pour la personne, « societe »
@@ -94,6 +123,9 @@ export default async function handler(req, res) {
   const tel = String(d.tel || '').slice(0, 40).trim();
   if (!nom && !email && !tel) {
     return res.status(400).json({ error: 'Demande vide.' });
+  }
+  if (type === 'contact' && (!nom || !valideEmail(email) || !borne(d.message, 5000).trim())) {
+    return res.status(400).json({ error: 'Merci d’indiquer votre nom, un email valide et votre message.', code: 'INCOMPLET' });
   }
 
   const urgent = !!d.urgent;
@@ -138,6 +170,7 @@ export default async function handler(req, res) {
   const r = await envoyer({
     from: exp,
     to: dest,
+    ...(contact && contact.copie.length ? { bcc: contact.copie } : {}),
     subject: sujet,
     html: corps,
     // La famille peut être jointe d'un simple « Répondre »
@@ -180,6 +213,25 @@ export default async function handler(req, res) {
       await envoyer({ from: exp, to: [email], subject: 'Votre demande de partenariat — Melodia Funèbre',
                       html: accuse, reply_to: dest[0] });
     } catch (e) { /* l'alerte à la maison est partie : c'est elle qui compte */ }
+  }
+
+  /* Le visiteur qui écrit reçoit la preuve que son message est arrivé,
+     signée par la personne qui va lui répondre. Un échec ici ne fait pas
+     échouer l'envoi : le message, lui, est déjà chez Julie. */
+  if (type === 'contact') {
+    const prenom = nomPourAccuse(nom);
+    const accuse =
+      '<div style="font-family:Helvetica,Arial,sans-serif;max-width:560px;color:#17150f;line-height:1.7;font-size:15px;">' +
+        '<p style="margin:0 0 14px;">Bonjour' + (prenom ? ' ' + echapper(prenom) : '') + ',</p>' +
+        '<p style="margin:0 0 14px;">Votre message est bien arrivé. Je le lis moi-même et je vous réponds sous deux heures ouvrées.</p>' +
+        (urgent ? '<p style="margin:0 0 14px;">Vous nous avez signalé une cérémonie dans moins de 72 heures : votre demande passe en priorité.</p>' : '') +
+        '<p style="margin:0 0 22px;">Si vous souhaitez ajouter une précision, répondez simplement à ce courriel.</p>' +
+        carteVisite(JULIE) +
+      '</div>';
+    try {
+      await envoyer({ from: exp, to: [email], subject: 'Votre message est bien arrivé — Melodia Funèbre',
+                      html: accuse, reply_to: dest[0] });
+    } catch (e) { /* le message est chez Julie : c'est lui qui compte */ }
   }
 
   return res.status(200).json({ ok: true, id: r.id });

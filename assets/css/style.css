@@ -6580,3 +6580,221 @@ a.reg-carte:hover .reg-jouer, a.reg-carte:focus-visible .reg-jouer {
    page grandissait ensuite de 485 px sous le doigt, et les raccourcis
    s'arrêtaient avant leur section. */
 .guide-photo > picture { display: block; width: 100%; }
+
+/* ═══════════════════════════════════════════════════════════════
+   REFONTE VISUELLE — décembre 2026
+   Trois défauts tenaient tout le site : des en-têtes noirs et vides,
+   des textes gris trop sombres pour être lus sans effort, et des
+   étiquettes en police de code, qui juraient avec l'élégance du reste.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ─── 1. Une seule famille de textes ───
+   « site » n'est posé que sur les pages publiques (gen.js) : les
+   consoles gardent leurs chiffres à chasse fixe. */
+.site {
+  --ff-m: 'Jost', 'Jost Repli', system-ui, -apple-system, sans-serif;
+  --ash: #aca595;
+  --dust: #979182;
+  --bone: #d3cbb9;
+  --or-patina: #bfa050;
+  font-weight: 400;
+}
+.site .lead { font-weight: 400; }
+.site .eyebrow { font-size: 0.86rem; letter-spacing: 0.2em; }
+.site .btn { font-size: 0.9rem; letter-spacing: 0.09em; }
+.site .btn-lg { font-size: 0.95rem; }
+.site .btn-sm { font-size: 0.86rem; }
+.site .btn-gold { font-weight: 500; }
+.site .trust-item, .site .note { font-size: 0.95rem; letter-spacing: 0.01em; text-transform: none; }
+.site .note { line-height: 1.65; color: var(--ash); }
+.site .section-light .note { color: var(--ivory-dim); }
+.site .badge { letter-spacing: 0.1em; font-size: 0.82rem; }
+.site .card p { font-size: 1.02rem; line-height: 1.65; }
+.site .section-light { --ash: #6a6453; --bone: #55503f; --or-patina: #6b5828; }
+
+/* ─── 2. Le menu ─── */
+.site .nav-links { gap: 1.7rem; }
+.site .nav-links > a, .site .nav-ouvre { font-size: 0.95rem; font-weight: 400; color: var(--bone); }
+.site .nav-links > .nav-direct { color: var(--bone) !important; }
+.site .nav-links > a:hover, .site .nav-links > .nav-direct:hover { color: var(--paper) !important; }
+.site .nav-links > a.active, .site .nav-links > .nav-direct.active { color: var(--or-bright) !important; }
+.site .nav-compte { font-family: inherit; letter-spacing: 0; text-transform: none; }
+.site .nav-links > .nav-cta {
+  background: var(--or-grad); border-color: transparent; color: #120e04 !important; font-weight: 500;
+  padding: 0.55rem 1.25rem !important;
+}
+.site .nav-links > .nav-cta:hover { color: #120e04 !important; box-shadow: 0 8px 26px rgba(201, 168, 76, 0.3); }
+@media (max-width: 1140px) and (min-width: 861px) {
+  .site .nav-links { gap: 1.05rem; }
+  .site .nav-links > a, .site .nav-ouvre { font-size: 0.88rem; }
+}
+
+/* ─── 3. L'image d'ouverture (build/tetes.js) ───
+   À droite de l'écran, fondue dans la nuit du côté du texte. Le
+   masque est posé sur l'image : quelle que soit la page, aucun bord
+   net n'apparaît. */
+.tete-image { position: relative; isolation: isolate; overflow: hidden; }
+.site .tete-image { padding-bottom: clamp(3rem, 6vw, 5.5rem) !important; }
+.tete-scene { position: absolute; inset: 0 0 0 auto; width: min(74%, 1280px); z-index: -1; pointer-events: none; }
+.tete-scene picture, .tete-scene img { display: block; width: 100%; height: 100%; }
+.tete-scene img {
+  object-fit: cover; object-position: 60% 45%;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, rgba(0,0,0,.35) 30%, #000 62%);
+  mask-image: linear-gradient(90deg, transparent 0, rgba(0,0,0,.35) 30%, #000 62%);
+}
+.tete-scene::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(4,4,7,.6) 0, rgba(4,4,7,0) 24%, rgba(4,4,7,0) 58%, var(--ink) 100%);
+}
+.tete-image .h-hero { font-size: clamp(2.6rem, 6vw, 5.2rem); }
+.tete-image .h-xl { font-size: clamp(2.4rem, 5vw, 4.3rem); line-height: 1.06; }
+.tete-image .lead { color: #ded7c7; max-width: 54ch !important; }
+@media (min-width: 761px) {
+  .tete-image:not(.contact-tete) { min-height: min(38rem, 78vh); display: flex; align-items: center; }
+  .tete-image:not(.contact-tete) > .wrap { width: 100%; }
+  .site .tete-image { padding-top: 8rem !important; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tete-scene img { animation: teteAvance 14s var(--ease-out) both; transform-origin: 70% 50%; }
+  @keyframes teteAvance { from { transform: scale(1.07); } to { transform: none; } }
+}
+/* Au téléphone, l'image d'abord, le titre posé sur son bas. */
+@media (max-width: 760px) {
+  .site .tete-image { padding-top: 58vw !important; padding-bottom: 2.4rem !important; }
+  .tete-scene { inset: 0 0 auto 0; width: 100%; height: 76vw; }
+  .tete-scene img {
+    object-position: center;
+    -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 45%, transparent 100%);
+  }
+  .tete-scene::after { background: linear-gradient(180deg, rgba(4,4,7,.55) 0, rgba(4,4,7,0) 30%); }
+}
+
+/* ─── 4. Cartes à image ─── */
+.site .carte-scene { padding: 0 0 1.8rem; }
+.carte-scene > img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; margin-bottom: 1.5rem; transition: transform 1.2s var(--ease-out); }
+.carte-scene:hover > img { transform: scale(1.04); }
+.carte-scene > :not(img) { margin-inline: clamp(1.3rem, 2.4vw, 1.9rem); }
+
+/* ─── 5. Témoignages : des mots qu'on lit ─── */
+.site .testi { align-items: center; text-align: center; padding-block: clamp(2rem, 4vw, 3.2rem); }
+.site .testi-text { font-size: clamp(1.35rem, 2.3vw, 1.9rem); line-height: 1.45; color: var(--paper); max-width: 34ch; }
+.site .testi-who { letter-spacing: 0.02em; text-transform: none; font-size: 1rem; }
+
+/* ─── 6. La page Contact ─── */
+.contact-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 33rem); gap: clamp(2rem, 5vw, 4.5rem); align-items: center; }
+.contact-tete .h-hero { font-size: clamp(2.5rem, 4.6vw, 4.1rem); }
+.contact-mots .lead { margin-top: 1.5rem; }
+.contact-tete .tete-scene { inset: 0; width: 100%; }
+.contact-tete .tete-scene img { opacity: .55; -webkit-mask-image: none; mask-image: none; object-position: 30% 60%; }
+.contact-gages { display: grid; gap: 1.3rem; margin-top: 2.4rem; }
+.contact-gages li { display: flex; gap: 1rem; color: var(--bone); line-height: 1.55; }
+.contact-gages svg { width: 22px; height: 22px; color: var(--or); flex: none; margin-top: 0.2rem; }
+.contact-gages b { display: block; font-weight: 500; color: var(--paper); }
+.lien-or { color: var(--or-bright); text-decoration: underline; text-underline-offset: 0.28em; text-align: left; min-height: 28px; }
+.lien-or:hover { color: var(--paper); }
+.contact-carte {
+  background: var(--ivory); color: var(--ivory-ink); border-radius: 10px;
+  padding: clamp(1.4rem, 3vw, 2.4rem); box-shadow: 0 40px 90px -20px rgba(0, 0, 0, 0.8);
+}
+.contact-carte .field-label { font-family: var(--ff-b); font-size: 0.98rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ivory-ink); }
+.contact-carte .field-label i { font-style: normal; font-weight: 400; color: var(--ivory-dim); }
+.contact-carte .field-input, .contact-carte .field-area { background: #fff; border: 1px solid #a39b86; color: var(--ivory-ink); font-size: 1.05rem; border-radius: 5px; }
+.contact-carte .field-input { min-height: 50px; }
+.contact-carte .field-input:focus, .contact-carte .field-area:focus { border-color: var(--or-deep); box-shadow: 0 0 0 3px rgba(201, 168, 76, 0.28); outline: none; }
+.contact-carte .field-area::placeholder { color: #6f6957; opacity: 1; }
+.contact-carte .invalid { border-color: #b3261e; }
+.contact-carte .field-err { color: #a3211a; font-size: 0.95rem; }
+.contact-carte .form-msg.err { background: #fbeceb; border-color: #e0a5a1; color: #8a1c16; font-size: 1rem; }
+.contact-carte .form-msg a { text-decoration: underline; }
+.contact-carte .note-inline { color: var(--ivory-dim); font-size: 0.95rem; }
+.contact-carte .note-inline a { color: var(--or-deep); }
+.ct-choix { border: 0; margin-bottom: 1.3rem; }
+.ct-puces { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 0.5rem; }
+.ct-puces label { position: relative; cursor: pointer; }
+.ct-puces input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.ct-puces span {
+  display: grid; place-items: center; min-height: 48px; padding: 0.4rem 0.6rem; text-align: center;
+  border: 1px solid #b9b19c; border-radius: 5px; background: #fff; font-size: 1rem; line-height: 1.25;
+  transition: background var(--t-tap), border-color var(--t-tap), color var(--t-tap);
+}
+.ct-puces input:hover + span { border-color: var(--or-deep); }
+.ct-puces input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--or-bright); }
+.ct-puces input:focus-visible + span { outline: 2px solid var(--or-deep); outline-offset: 2px; }
+.ct-urgent { display: flex; align-items: center; gap: 0.7rem; min-height: 44px; margin-bottom: 1rem; cursor: pointer; }
+.ct-urgent input { width: 20px; height: 20px; accent-color: #6b5828; flex: none; }
+.ct-piege { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.ct-ok { text-align: center; padding: 2.5rem 0.5rem; outline: none; }
+.ct-ok-rond { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 1.6rem; border-radius: 50%; background: var(--ink); color: var(--or-bright); }
+.ct-ok-rond svg { width: 30px; height: 30px; }
+.ct-ok .h-xl { color: var(--ivory-ink); font-size: clamp(2rem, 4vw, 2.8rem); }
+.ct-ok .h-xl em { background-image: var(--or-grad-ivoire); }
+.ct-ok p { margin: 1.2rem auto 1.8rem; max-width: 36ch; }
+.ct-ok b { font-weight: 500; overflow-wrap: anywhere; }
+.contact-carte .btn-outline { border-color: rgba(107, 88, 40, 0.5); color: var(--or-deep); white-space: normal; }
+.contact-pro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2rem; }
+@media (max-width: 960px) {
+  .contact-duo { grid-template-columns: minmax(0, 1fr); }
+  .contact-carte { max-width: 36rem; width: 100%; }
+}
+@media (max-width: 760px) {
+  .site .contact-tete { padding-top: 34vw !important; }
+  .contact-tete .tete-scene { height: 80vw; inset: 0 0 auto 0; }
+  .contact-tete .tete-scene img { opacity: .8; -webkit-mask-image: linear-gradient(180deg, #000 35%, transparent); mask-image: linear-gradient(180deg, #000 35%, transparent); }
+  /* Le formulaire d'abord : les gages viennent après, sous le doigt. */
+  .contact-mots { display: contents; }
+  .contact-duo { gap: 0; }
+  .contact-carte { order: 2; margin-top: 1.8rem; }
+  .contact-gages { order: 3; margin-top: 2.2rem; }
+}
+.site .nav-links > .nav-cta.active { color: #120e04 !important; }
+.tete-image .lead-fort { max-width: 40rem; }
+.tete-image + .section:not(.section-light) { padding-top: clamp(1.5rem, 3vw, 2.5rem); }
+/* Contact : tout le formulaire, bouton compris, dans un écran d'ordinateur. */
+@media (min-width: 961px) {
+  .site .contact-tete { padding-top: 6.4rem !important; }
+  .contact-carte { padding: 1.7rem 2rem 1.4rem; }
+  .contact-carte .field { margin-bottom: 0.8rem; }
+  .contact-carte .field-input { min-height: 46px; }
+  .contact-carte .field-area { min-height: 6.6rem; }
+  .ct-choix { margin-bottom: 1rem; }
+  .ct-puces { grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+  .ct-puces span { min-height: 42px; }
+  .ct-urgent { min-height: 36px; margin-bottom: 0.6rem; }
+}
+.contact-tete .tete-scene::after { background: linear-gradient(180deg, rgba(4,4,7,.6) 0, rgba(4,4,7,0) 24%, rgba(4,4,7,0) 58%, var(--ink) 100%), linear-gradient(90deg, rgba(4,4,7,.35), rgba(4,4,7,.55)); }
+
+/* ─── 7. Registres de la vitrine ─── */
+.site .cat-filtre { font-size: 0.98rem; letter-spacing: 0; text-transform: none; color: var(--bone); border-color: var(--line); border-radius: 100px; padding: 0.5rem 1.1rem; min-height: 42px; }
+.site .cat-filtre.actif { color: #120e04; }
+.site .cat-compte { font-size: 1rem; letter-spacing: 0; text-transform: none; color: var(--bone); }
+/* ─── 8. Tarifs ─── */
+.site .price-name { font-size: 1rem; letter-spacing: 0.16em; }
+.site .price-note { font-size: 0.88rem; letter-spacing: 0; text-transform: none; }
+.site .price ul li { font-size: 1rem; }
+.site .stat-label { font-size: 0.98rem; letter-spacing: 0; text-transform: none; }
+.site .step-time { letter-spacing: 0.04em; }
+/* ─── 9. Accueil : la maison, le témoignage, le partage ─── */
+.carousel .testi .testi-text { font-size: clamp(1.4rem, 2.3vw, 1.95rem); max-width: 36ch; flex: 0 1 auto; }
+.maison-photo { overflow: hidden; border-radius: 10px; box-shadow: var(--sh); }
+.maison-photo img { width: 100%; height: auto; aspect-ratio: 5 / 4; object-fit: cover; object-position: 75% 50%; }
+.maison-chiffres { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: clamp(2.5rem, 5vw, 4rem); border-block: 1px solid var(--line); }
+.maison-chiffres .stat + .stat { border-left: 1px solid var(--line-soft); }
+@media (max-width: 700px) {
+  .maison-chiffres { grid-template-columns: 1fr 1fr; }
+  .maison-chiffres .stat:nth-child(3) { border-left: 0; }
+  .maison-chiffres .stat:nth-child(n+3) { border-top: 1px solid var(--line-soft); }
+}
+.site .partage-sec { padding-top: var(--sp-section-sm); }
+.site .partage { justify-content: space-between; }
+.site .partage-orn { display: none; }
+.site .partage-tete p { font-size: 1rem; max-width: 52ch; }
+.site .partage-tete b { color: var(--paper); font-weight: 500; }
+@media (max-width: 720px) { .site .partage { justify-content: center; } }
+/* Page haute : l'image garde sa taille au lieu de s'étirer jusqu'en bas. */
+@media (min-width: 761px) { .tete-image:not(.contact-tete) .tete-scene { bottom: auto; height: min(100%, 46rem); } }
+@media (max-width: 760px) {
+  .site .tete-image:not(.contact-tete) .tete-scene::after {
+    background: linear-gradient(180deg, rgba(4,4,7,.5) 0, rgba(4,4,7,0) 26%, rgba(4,4,7,0) 50%, rgba(4,4,7,.82) 74%, rgba(4,4,7,1) 100%);
+  }
+}
