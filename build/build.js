@@ -62,11 +62,19 @@ if (fs.existsSync(fichierContenu)) {
   }
 }
 
+/* ─── Feuille réduite ───
+   Avant les pages : l'empreinte ?v= de chaque page est calculée sur
+   style.min.css, qui doit donc déjà être à jour (build/css-min.js). */
+{
+  const r = require('./css-min.js')(RACINE);
+  console.log('  style.min.css          ' + Math.round(r.avant / 1024) + ' Ko → ' + Math.round(r.apres / 1024) + ' Ko');
+}
+
 /* ─── Génération ─── */
 const { page: pageBrute } = require('./gen.js');
 const { fusionnee, liensVersPiliers } = require('./redirections.js');
 const page = (p) => liensVersPiliers(pageBrute(p));
-const pages = ['p-index', 'p-processus', 'p-demos', 'p-rites', 'p-offres', 'p-vivant', 'p-agences', 'p-maison', 'p-hyper', 'p-rejoindre', 'p-contact', 'p-application', 'p-compte', 'p-404'];
+const pages = ['p-index', 'p-processus', 'p-demos', 'p-rites', 'p-offres', 'p-vivant', 'p-agences', 'p-maison', 'p-hyper', 'p-rejoindre', 'p-contact', 'p-application', 'p-telechargements', 'p-compte', 'p-404'];
 
 let total = 0;
 for (const m of pages) {
@@ -83,7 +91,7 @@ for (const m of pages) {
 for (const module of ['./p-legal.js', './p-guides.js',
                       './p-chansons.js', './p-fabrication.js',
                       './p-ceremonie.js', './p-memoire.js',
-                      './p-situations.js']) {
+                      './p-situations.js', './p-proches.js']) {
   for (const p of require(module)) {
     /* Fusionnée dans un pilier : redirigée en 301, plus générée, et
        l'ancien fichier effacé pour qu'il ne serve plus rien. */
@@ -187,6 +195,26 @@ console.log('  consoles marquées      ' + marquees + ' / ' + CONSOLES.length);
 {
   const modele = fs.readFileSync(path.join(__dirname, 'sw-modele.js'), 'utf8');
 
+  /* La console Pro n'est pas dans la coquille (elle ne concerne pas les
+     familles), mais un changement de ses fichiers doit, lui aussi, changer
+     la version du travailleur : sans cela, l'ancien cache des actifs
+     garderait sa copie hors ligne d'une console périmée. */
+  function empreintePro() {
+    const h = crypto.createHash('sha1');
+    const dossiers = ['assets/js/pro', 'assets/js/pro/vues'];
+    const fichiers = ['pro.html', 'pro.webmanifest', 'assets/css/pro.css', 'assets/i18n/pro.fr.json',
+      'assets/js/vendor/melodia_pro.wasm', 'assets/js/vendor/melodia-pro-glue.js'];
+    for (const d of dossiers) {
+      const abs = path.join(RACINE, d);
+      if (fs.existsSync(abs)) for (const f of fs.readdirSync(abs).sort()) if (/\.js$/.test(f)) fichiers.push(d + '/' + f);
+    }
+    for (const f of fichiers) {
+      const abs = path.join(RACINE, f);
+      if (fs.existsSync(abs)) h.update(f).update(fs.readFileSync(abs));
+    }
+    return h.digest('hex');
+  }
+
   /* La coquille : les pages publiques et ce qu'il faut pour les
      afficher. Ni les consoles, ni l'espace des familles, ni les pages
      mémoriales — elles montrent des données qui changent. */
@@ -249,6 +277,7 @@ console.log('  consoles marquées      ' + marquees + ' / ' + CONSOLES.length);
     .update(liste.join('|'))
     .update(fs.readFileSync(path.join(RACINE, 'index.html')))
     .update(modele)
+    .update(empreintePro())
     .digest('hex').slice(0, 10);
 
   const sortie = modele
@@ -288,11 +317,16 @@ const PLAN = [
      à une situation précise, qu'aucun pilier ne couvre. */
   ['chanson-pour-maman-decedee.html', '0.8', 'monthly'],
   ['chanson-pour-papa-decede.html', '0.8', 'monthly'],
+  ['chanson-pour-grand-parent-decede.html', '0.8', 'monthly'],
+  ['chanson-pour-frere-soeur-decede.html', '0.8', 'monthly'],
+  ['chanson-pour-mari-epouse-decede.html', '0.8', 'monthly'],
+  ['chanson-pour-ami-decede.html', '0.8', 'monthly'],
   ['musique-obseques-instrumentale.html', '0.8', 'monthly'],
   ['musique-ceremonie-civile.html', '0.8', 'monthly'],
   ['rejoindre.html', '0.8', 'monthly'],
   ['contact.html', '0.7', 'yearly'],
   ['application.html', '0.6', 'monthly'],
+  ['telechargements.html', '0.7', 'monthly'],
   ['cgv.html', '0.4', 'yearly'],
   ['mentions-legales.html', '0.3', 'yearly'],
   ['confidentialite.html', '0.3', 'yearly']
@@ -352,3 +386,12 @@ fs.writeFileSync(path.join(RACINE, 'sitemap.xml'),
   entrees + '\n</urlset>\n');
 fs.writeFileSync(REGISTRE, JSON.stringify(dates, null, 2) + '\n');
 console.log('  sitemap.xml            ' + PLAN.length + ' adresses');
+
+/* ─── llms-full.txt ───
+   Le texte intégral des pages publiques, pour les assistants qui lisent
+   le web (voir build/llms-full.js). Produit après les pages, dont il
+   n'est qu'une copie sans mise en forme. */
+{
+  const r = require('./llms-full.js')(PLAN, RACINE, SITE_URL);
+  console.log('  llms-full.txt          ' + r.pages + ' pages, ' + Math.round(r.octets / 1024) + ' Ko');
+}

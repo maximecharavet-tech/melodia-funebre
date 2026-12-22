@@ -45,7 +45,7 @@ const esc = (x) => String(x == null ? '' : x)
 function sommaire(corps) {
   const titres = [];
   corps.replace(/<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g, (_, id, t) => {
-    titres.push([id, t.replace(/<[^>]+>/g, '').trim()]);
+    titres.push([id, t.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()]);
     return '';
   });
   if (titres.length < 2) return '';
@@ -111,6 +111,7 @@ function proposition(texte, bouton) {
         <p>${texte}</p>
         <div class="hero-actions" style="margin-top:1.6rem;">
           <a href="/demos" class="btn btn-outline">${ICON.note} ${esc(bouton || 'Écouter des hommages composés')}</a>
+          <a href="/offres" class="btn btn-ghost">Voir les offres et les tarifs</a>
           <button type="button" class="btn btn-ghost" data-rappel>${ICON.phone} Être rappelé</button>
         </div>
       </div>
@@ -144,7 +145,7 @@ function jsonld(p) {
       author: { '@id': SITE + '/#organisation' },
       publisher: { '@id': SITE + '/#organisation' },
       mainEntityOfPage: url,
-      image: SITE + '/assets/img/og-melodia.jpg',
+      image: SITE + (p.image || '/assets/img/og-melodia.jpg'),
       /* Aucune « dateModified » : figée dans le code, elle mentirait
          dès la première retouche, et les moteurs s'en servent pour
          juger la fraîcheur. La date de publication, elle, reste vraie. */
@@ -162,7 +163,7 @@ function jsonld(p) {
       }))
     },
     P.jsonldFil(p.fil, '/' + p.file.replace('.html', ''))
-  ];
+  ].concat(p.jsonldPlus || []);
 }
 
 /* ─── Une affiche au milieu du texte ───
@@ -215,6 +216,14 @@ const AFFICHES = {
      la légende le dit. */
   'hommage-musical-defunt':           ['melodies-generations',
     'Un hommage musical n\u2019est pas la mise en terre : c\u2019est la veill\u00e9e, l\u2019anniversaire, le d\u00e9voilement d\u2019une st\u00e8le.'],
+  'chanson-pour-grand-parent-decede': ['melodie-pour-toujours',
+    'Un grand-parent a grandi avec une autre musique que la v\u00f4tre : c\u2019est la sienne qu\u2019on cherche.'],
+  'chanson-pour-frere-soeur-decede':  ['ce-que-les-mots',
+    'Ce que vous seul savez de lui ou d\u2019elle tient en quelques d\u00e9tails. C\u2019est cela qu\u2019on met en musique.'],
+  'chanson-pour-mari-epouse-decede':  ['adieux-en-musique',
+    'Ce qu\u2019on dit \u00e0 celui ou celle qu\u2019on aimait, et ce qu\u2019on garde pour soi.'],
+  'chanson-pour-ami-decede':          ['souvenirs-ukulele',
+    'Les amis connaissent la musique qu\u2019il mettait. Ils sont les mieux plac\u00e9s pour la reconna\u00eetre.'],
   'dernier-hommage-musical':          ['plaque-et-telephone',
     'Ce qu\u2019il en reste, des ann\u00e9es plus tard, tient dans un carr\u00e9 grav\u00e9 sur une plaque.']
 };
@@ -263,9 +272,18 @@ function page(p) {
     file: p.file,
     title: p.title,
     desc: p.desc,
+    /* Vignette de partage propre à la page, quand elle en a une. */
+    image: p.image,
+    imageAlt: p.imageAlt,
+    /* Facultatifs : une page qui porte un lecteur (la page « maman »)
+       a besoin de son script et de ses balises og:audio. Les autres
+       n'en déclarent pas et ne changent pas. */
+    scripts: p.scripts,
+    metas: p.metas,
+    ogType: p.ogType,
     jsonld: jsonld(p),
     body: `
-  <section class="page-head">
+  <section class="page-head${p.classeTete ? ' ' + p.classeTete : ''}">${p.decorTete || ''}
     <div class="wrap">
       <div class="eyebrow reveal in">${esc(p.fil)}</div>
       <h1 class="h-xl reveal in reveal-d1" style="margin-top:.8rem;">${p.h1}</h1>
@@ -283,4 +301,4 @@ ${P.urgency()}`
   };
 }
 
-module.exports = { page };
+module.exports = { page, voisines };

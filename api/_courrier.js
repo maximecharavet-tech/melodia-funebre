@@ -23,9 +23,35 @@
 // LEAD_FROM : le site continue de fonctionner, sans cloisonnement.
 // ═══════════════════════════════════════════════════════════════
 
+import { cleServiceValide } from './_prospect-outils.js';
+import { htmlPiedProspection } from './_desabonnement.js';
+
 const TIMEOUT_MS = 15000;
+const PAUSE_RESEND_MS = 500; /* ~2 req/s, sous la limite Resend (10/s) */
+const REESSAIS_429 = 3;
+let dernierAppelResend = 0;
 
 export const SITE = (process.env.SITE_URL || 'https://melodia-funebre.fr').replace(/\/+$/, '');
+
+/* Comptes officiels cités dans la signature des courriels de Julie.
+   Instagram et TikTok sont ceux de la maison. Le LinkedIn est le profil
+   de Julie Serve — à confirmer par Maxime s’il change. */
+export const RESEAUX_COURRIEL = [
+  { nom: 'Instagram', url: 'https://www.instagram.com/melodia_funebre' },
+  { nom: 'TikTok', url: 'https://www.tiktok.com/@melodia.funebre' },
+  { nom: 'LinkedIn (Julie Serve)', url: 'https://www.linkedin.com/in/julie-serve-0a3076224' }
+];
+
+/** Ligne sobre : Instagram · TikTok · LinkedIn (Julie Serve). Pas d’icône, pas d’injonction. */
+export function reseauxLigneHtml(couleurs) {
+  const lien = (couleurs && couleurs.lien) || '#ece6d6';
+  const sep = (couleurs && couleurs.sep) || '#a89a74';
+  return RESEAUX_COURRIEL.map((r, i) => {
+    const a = '<a href="' + echapper(r.url) + '" style="color:' + lien + ';text-decoration:none;">' + echapper(r.nom) + '</a>';
+    return i ? '<span style="color:' + sep + ';"> · </span>' + a : a;
+  }).join('');
+}
+
 
 /** Expéditeur des courriels transactionnels (famille, agence, maison) */
 export function expediteurCourrier() {
@@ -100,6 +126,7 @@ export function carteVisite(sig) {
           (sig.email ? ligne('<span style="color:' + or + ';">&#9993;</span>&nbsp; <a href="mailto:' + echapper(sig.email) + '" style="color:#ece6d6;text-decoration:none;">' + echapper(sig.email) + '</a>') : '') +
           (tel ? ligne('<span style="color:' + or + ';">&#9742;</span>&nbsp; <a href="tel:' + echapper(tel.replace(/[^\d+]/g, '')) + '" style="color:#ece6d6;text-decoration:none;">' + echapper(tel) + '</a>') : '') +
           ligne('<span style="color:' + or + ';">&#9670;</span>&nbsp; <a href="' + SITE + '" style="color:#ece6d6;text-decoration:none;">melodia-funebre.fr</a>') +
+          ligne(reseauxLigneHtml({ lien: '#ece6d6', sep: '#a89a74' })) +
         '</table>' +
         '<div style="font-family:Georgia,\'Times New Roman\',serif;font-style:italic;font-size:17px;color:' + or + ';margin-top:12px;">Des émotions qui rassemblent.</div>' +
       '</td>' +
@@ -117,6 +144,55 @@ export function carteVisite(sig) {
   '</table>';
 }
 
+/* ─── La carte d'écoute : le disque d'or ───
+   Un lien d'écoute partait en adresse brute, ou sous une vignette carrée
+   recadrée au hasard. Il prend désormais le disque d'or du site (celui
+   des pages « Écouter »), figé en JPG : ni WebP, ni SVG, ni animation,
+   qu'Outlook et Gmail ignorent. Tableaux, styles en ligne, texte
+   alternatif : l'image bloquée laisse un bouton lisible. */
+export const DISQUE_OR = '/assets/img/courriel/disque-or.jpg';
+const RE_ECOUTE = /^https:\/\/(?:www\.)?melodia-funebre\.fr\/(?:ecouter(?:[\/-][a-z0-9-]+)?|demos)(?:[?#][^\s]*)?$/i;
+
+export function estLienEcoute(url) { return RE_ECOUTE.test(String(url || '').trim()); }
+
+export function carteEcoute(o) {
+  const url = String(o.url || '');
+  const titre = String(o.titre || 'Écouter une création');
+  const qui = String(o.qui || '');
+  const sourcil = String(o.sourcil || 'Écouter une création');
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#07070b" ' +
+      'style="width:100%;margin:6px 0 16px;background:#07070b;border:1px solid #6b5a2a;border-radius:6px;">' +
+    '<tr>' +
+      '<td width="132" valign="middle" style="width:132px;padding:14px 4px 14px 14px;line-height:0;">' +
+        '<a href="' + echapper(url) + '" style="text-decoration:none;">' +
+        '<img src="' + SITE + DISQUE_OR + '" width="118" height="118" alt="Disque d’or Melodia — écouter « ' + echapper(titre) + ' »" ' +
+          'style="display:block;width:118px;height:118px;border:0;outline:none;background:#07070b;color:#d9b862;font-family:Georgia,serif;font-size:12px;line-height:1.3;"></a>' +
+      '</td>' +
+      '<td valign="middle" style="padding:14px 18px 14px 12px;">' +
+        '<div style="font-family:Helvetica,Arial,sans-serif;font-size:9.5px;letter-spacing:2px;text-transform:uppercase;color:#a89a74;line-height:1.4;">' + echapper(sourcil) + '</div>' +
+        '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:19px;line-height:1.3;color:#f2e6c4;margin:5px 0 3px;">' + echapper(titre) + '</div>' +
+        (qui ? '<div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#cfc6ae;line-height:1.5;">' + echapper(qui) + '</div>' : '') +
+        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;"><tr>' +
+          '<td bgcolor="#c9a84c" style="background:#c9a84c;border-radius:3px;">' +
+          '<a href="' + echapper(url) + '" style="display:inline-block;padding:10px 20px;font-family:Helvetica,Arial,sans-serif;font-size:13px;' +
+            'font-weight:bold;letter-spacing:1px;color:#17150f;text-decoration:none;">&#9654;&nbsp;Écouter</a>' +
+          '</td></tr></table>' +
+      '</td>' +
+    '</tr></table>';
+}
+
+/* Une ligne du texte qui n'est qu'un lien d'écoute devient une carte :
+   « · Le Papi Pêcheur — Pierre : https://melodia-funebre.fr/ecouter/… »
+   ou l'adresse seule. Le reste du paragraphe reste du texte. */
+function ligneEcoute(l) {
+  const m = String(l).trim().match(/^(?:[·•-]\s*)?(?:(.*?)\s*:\s*)?(https:\/\/\S+)$/);
+  if (!m || !estLienEcoute(m[2])) return null;
+  const libelle = (m[1] || '').trim();
+  const [titre, qui] = libelle.split(/\s+[—–-]\s+/);
+  const demos = /\/demos(?:[?#]|$)/.test(m[2]);
+  return { url: m[2], titre: titre || (demos ? 'Écouter les hommages' : 'Écouter cette création'), qui: qui || '' };
+}
+
 /* ─── Gabarit ───
    Fond ivoire et non fond sombre : la charte du site ne survit pas aux
    clients de messagerie, qui inversent les fonds noirs, rognent les
@@ -128,29 +204,76 @@ export function carteVisite(sig) {
    « STOP » à une famille qui attend l'hommage de son père serait
    déplacé, et juridiquement inutile puisqu'il s'agit d'un message
    attaché à l'exécution du contrat. */
+/* ─── Liens vers le site, dans le texte ───
+   Une adresse melodia-funebre.fr écrite dans le corps (brochure, site,
+   espace des agences) devient un lien sobre : or patiné, souligné fin,
+   adresse affichée sans « https:// ». Le texte brut garde l'adresse
+   entière. S'applique à un texte DÉJÀ échappé. */
+const RE_LIEN_SITE = /https:\/\/(?:www\.)?melodia-funebre\.fr(?:\/[^\s<>"']*)?/g;
+export function lierSite(htmlEchappe, couleur) {
+  return String(htmlEchappe || '').replace(RE_LIEN_SITE, (u) => {
+    const fin = u.match(/[.,;:!?)]+$/);
+    const url = fin ? u.slice(0, -fin[0].length) : u;
+    // affichée sans « https:// » ni paramètres (?parrain=…) : le lien, lui, les garde
+    const vu = url.replace(/^https:\/\/(?:www\.)?/, '').replace(/[?#].*$/, '').replace(/\/$/, '');
+    return '<a href="' + url + '" target="_blank" style="color:' + (couleur || '#806a30') + ';text-decoration:underline;' +
+      'text-decoration-thickness:1px;text-underline-offset:3px;word-break:break-word;">' + vu + '</a>' + (fin ? fin[0] : '');
+  });
+}
+
+function paragrapheSimple(t) {
+  if (/^[·•-]\s/m.test(t)) {
+    const items = t.split('\n').map((l) => l.replace(/^[·•-]\s*/, '').trim()).filter(Boolean);
+    return '<ul style="margin:0 0 18px;padding-left:20px;color:#3d3a33;font-size:15px;line-height:1.7;">' +
+      items.map((i) => '<li style="margin-bottom:6px;">' + lierSite(echapper(i)) + '</li>').join('') + '</ul>';
+  }
+  return '<p style="margin:0 0 18px;color:#3d3a33;font-size:15px;line-height:1.7;">' +
+    lierSite(echapper(t)).replace(/\n/g, '<br>') + '</p>';
+}
+
+/* Un paragraphe dont certaines lignes sont des liens d'écoute : le texte
+   reste du texte, chaque lien devient une carte au disque d'or. */
+function paragrapheAvecEcoute(t) {
+  const lignes = t.split('\n');
+  if (!lignes.some((l) => ligneEcoute(l))) return paragrapheSimple(t);
+  let html = '', tampon = [];
+  const vider = () => { const x = tampon.join('\n').trim(); if (x) html += paragrapheSimple(x); tampon = []; };
+  lignes.forEach((l) => {
+    const e = ligneEcoute(l);
+    if (e) { vider(); html += carteEcoute(e); } else tampon.push(l);
+  });
+  vider();
+  return html;
+}
+
 export function gabarit(o) {
   const corps = String(o.texte || '')
     .split(/\n{2,}/)
     .map((par) => {
       const t = par.trim();
       if (!t) return '';
+      if (o.cartesEcoute) return paragrapheAvecEcoute(t);
       /* Une liste à puces reste une liste */
       if (/^[·•-]\s/m.test(t)) {
         const items = t.split('\n').map((l) => l.replace(/^[·•-]\s*/, '').trim()).filter(Boolean);
         return '<ul style="margin:0 0 18px;padding-left:20px;color:#3d3a33;font-size:15px;line-height:1.7;">' +
-          items.map((i) => '<li style="margin-bottom:6px;">' + echapper(i) + '</li>').join('') + '</ul>';
+          items.map((i) => '<li style="margin-bottom:6px;">' + lierSite(echapper(i)) + '</li>').join('') + '</ul>';
       }
       return '<p style="margin:0 0 18px;color:#3d3a33;font-size:15px;line-height:1.7;">' +
-        echapper(t).replace(/\n/g, '<br>') + '</p>';
+        lierSite(echapper(t)).replace(/\n/g, '<br>') + '</p>';
     }).join('');
 
-  const bouton = o.lienTexte && o.lienUrl
+  const bouton = o.lienTexte && o.lienUrl && o.cartesEcoute && estLienEcoute(o.lienUrl)
+    ? carteEcoute({ url: o.lienUrl, titre: o.lienTexte, sourcil: 'Des hommages en musique' })
+    : o.lienTexte && o.lienUrl
     ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 8px;">' +
       '<tr><td style="background:#c9a84c;border-radius:2px;">' +
       '<a href="' + echapper(o.lienUrl) + '" style="display:inline-block;padding:13px 26px;' +
       'font-family:Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:1.6px;text-transform:uppercase;' +
       'color:#1a1408;text-decoration:none;font-weight:600;">' + echapper(o.lienTexte) + '</a>' +
-      '</td></tr></table>'
+      '</td></tr></table>' +
+      (o.pied !== 'prospection' ? '' : '<p style="margin:10px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#8b8474;">' +
+      'Si le bouton ne s’affiche pas : ' + lierSite(echapper(o.lienUrl)) + '</p>')
     : '';
 
   /* Encadré de rappel : référence de commande, offre, prénom du défunt.
@@ -168,9 +291,7 @@ export function gabarit(o) {
     : '';
 
   const pied = o.pied === 'prospection'
-    ? 'Vous recevez ce message dans un cadre strictement professionnel, parce que votre ' +
-      'établissement exerce dans les services funéraires. Pour ne plus être contacté, répondez ' +
-      '<b style="color:#5c5749;">STOP</b> à ce courriel : votre adresse est retirée immédiatement et définitivement.'
+    ? htmlPiedProspection(o.unsub || (SITE + '/api/prospect-stop'))
     : 'Ce message vous est adressé au titre de la commande passée auprès de Melodia Funèbre. ' +
       'Vous pouvez répondre directement à ce courriel : il arrive dans notre boîte, une personne le lit.';
 
@@ -211,6 +332,11 @@ export function gabarit(o) {
       </div>
     </td></tr>`}
     <tr><td style="height:3px;background:linear-gradient(90deg,#97803c,#e3c977,#97803c);font-size:0;line-height:0;">&nbsp;</td></tr>
+
+    ${o.visuel && /^\/assets\/img\/(?:courriel|campagne)\/[a-z0-9-]+\.jpg$/i.test(o.visuel) ? `<tr><td style="padding:0;line-height:0;font-size:0;">
+      <a href="${echapper(o.lienUrl || SITE)}" target="_blank" style="text-decoration:none;"><img src="${SITE}${o.visuel}" width="600" alt="${echapper(o.visuelAlt || 'Melodia Funèbre')}"
+           style="display:block;width:100%;max-width:600px;height:auto;border:0;color:#5c5749;font-family:Georgia,serif;font-size:16px;line-height:1.4;"></a>
+    </td></tr>` : ''}
 
     <!-- Corps -->
     <tr><td style="padding:32px 34px 26px;font-family:Helvetica,Arial,sans-serif;">
@@ -257,83 +383,86 @@ export function gabarit(o) {
  * pas faire échouer l'action qui l'a déclenché (une commande enregistrée
  * reste enregistrée même si son accusé de réception se perd).
  */
-export async function envoyer(charge) {
+
+function attendre(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+async function respecterDebitResend() {
+  const attente = dernierAppelResend + PAUSE_RESEND_MS - Date.now();
+  if (attente > 0) await attendre(attente);
+  dernierAppelResend = Date.now();
+}
+
+/**
+ * Appel Resend avec cadence ~2 req/s et nouvelles tentatives sur 429.
+ */
+async function appelerResend(chemin, corps, timeoutMs, idempotence) {
   const cle = process.env.RESEND_API_KEY;
   if (!cle) return { ok: false, status: 503, code: 'NOT_CONFIGURED', error: 'RESEND_API_KEY absente.' };
-
-  const ctrl = new AbortController();
-  const minuteur = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  try {
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      signal: ctrl.signal,
-      headers: { Authorization: 'Bearer ' + cle, 'Content-Type': 'application/json' },
-      body: JSON.stringify(charge)
-    });
-    const brut = await r.text();
-    let data; try { data = JSON.parse(brut); } catch (e) { data = null; }
-
-    if (!r.ok) {
-      /* Le motif exact vaut mieux qu'un code : une adresse d'expédition
-         non vérifiée chez Resend est la cause la plus fréquente. */
-      return {
+  let dernier = null;
+  for (let essai = 0; essai <= REESSAIS_429; essai++) {
+    await respecterDebitResend();
+    const ctrl = new AbortController();
+    const minuteur = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const r = await fetch('https://api.resend.com' + chemin, {
+        method: 'POST',
+        signal: ctrl.signal,
+        headers: Object.assign({ Authorization: 'Bearer ' + cle, 'Content-Type': 'application/json' },
+          idempotence ? { 'Idempotency-Key': String(idempotence).slice(0, 250) } : {}),
+        body: JSON.stringify(corps)
+      });
+      const brut = await r.text();
+      let data; try { data = JSON.parse(brut); } catch (e) { data = null; }
+      if (r.status === 429 && essai < REESSAIS_429) {
+        const ra = Number(r.headers && r.headers.get && r.headers.get('retry-after'));
+        const pause = (Number.isFinite(ra) && ra > 0 ? ra * 1000 : PAUSE_RESEND_MS * Math.pow(2, essai + 1));
+        await attendre(Math.min(8000, pause));
+        continue;
+      }
+      if (!r.ok) {
+        return {
+          ok: false,
+          status: r.status === 429 ? 429 : (r.status === 401 || r.status === 403 ? r.status : 502),
+          code: r.status === 401 || r.status === 403 ? 'BAD_KEY' : (r.status === 429 ? 'RATE_LIMIT' : 'SEND_FAILED'),
+          error: 'Le service d\'envoi a répondu ' + r.status + '.',
+          motif: (data && (data.message || data.name)) || brut.slice(0, 300)
+        };
+      }
+      return { ok: true, data };
+    } catch (err) {
+      const coupe = err.name === 'AbortError';
+      dernier = {
         ok: false,
-        status: r.status === 429 ? 429 : (r.status === 401 || r.status === 403 ? r.status : 502),
-        code: r.status === 401 || r.status === 403 ? 'BAD_KEY' : (r.status === 429 ? 'RATE_LIMIT' : 'SEND_FAILED'),
-        error: 'Le service d\'envoi a répondu ' + r.status + '.',
-        motif: (data && (data.message || data.name)) || brut.slice(0, 300)
+        status: coupe ? 504 : 500,
+        code: coupe ? 'TIMEOUT' : 'FETCH_FAILED',
+        error: coupe ? 'Le service d\'envoi n\'a pas répondu.' : 'Envoi impossible : ' + err.message
       };
+      if (coupe || essai === REESSAIS_429) return dernier;
+      await attendre(PAUSE_RESEND_MS * Math.pow(2, essai + 1));
+    } finally {
+      clearTimeout(minuteur);
     }
-    return { ok: true, id: (data && data.id) || null };
-  } catch (err) {
-    const coupe = err.name === 'AbortError';
-    return {
-      ok: false,
-      status: coupe ? 504 : 500,
-      code: coupe ? 'TIMEOUT' : 'FETCH_FAILED',
-      error: coupe ? 'Le service d\'envoi n\'a pas répondu.' : 'Envoi impossible : ' + err.message
-    };
-  } finally {
-    clearTimeout(minuteur);
   }
+  return dernier || { ok: false, status: 500, code: 'FETCH_FAILED', error: 'Envoi impossible.' };
+}
+
+export async function envoyer(charge, options) {
+  const r = await appelerResend('/emails', charge, TIMEOUT_MS, options && options.idempotence);
+  if (!r.ok) return r;
+  return { ok: true, id: (r.data && r.data.id) || null };
 }
 
 /**
  * Remet un lot de courriels à Resend en un seul appel (100 au plus).
  * Renvoie { ok, ids } ou { ok:false, ... } comme envoyer().
  */
-export async function envoyerLot(charges) {
-  const cle = process.env.RESEND_API_KEY;
-  if (!cle) return { ok: false, status: 503, code: 'NOT_CONFIGURED', error: 'RESEND_API_KEY absente.' };
-  const ctrl = new AbortController();
-  const minuteur = setTimeout(() => ctrl.abort(), TIMEOUT_MS * 2);
-  try {
-    const r = await fetch('https://api.resend.com/emails/batch', {
-      method: 'POST', signal: ctrl.signal,
-      headers: { Authorization: 'Bearer ' + cle, 'Content-Type': 'application/json' },
-      body: JSON.stringify(charges)
-    });
-    const brut = await r.text();
-    let data; try { data = JSON.parse(brut); } catch (e) { data = null; }
-    if (!r.ok) {
-      return {
-        ok: false,
-        status: r.status === 429 ? 429 : (r.status === 401 || r.status === 403 ? r.status : 502),
-        code: r.status === 401 || r.status === 403 ? 'BAD_KEY' : (r.status === 429 ? 'RATE_LIMIT' : 'SEND_FAILED'),
-        error: 'Le service d\'envoi a répondu ' + r.status + '.',
-        motif: (data && (data.message || data.name)) || brut.slice(0, 300)
-      };
-    }
-    const liste = (data && (data.data || data)) || [];
-    return { ok: true, ids: Array.isArray(liste) ? liste.map((x) => x && x.id) : [] };
-  } catch (err) {
-    const coupe = err.name === 'AbortError';
-    return { ok: false, status: coupe ? 504 : 500, code: coupe ? 'TIMEOUT' : 'FETCH_FAILED',
-             error: coupe ? 'Le service d\'envoi n\'a pas répondu.' : 'Envoi impossible : ' + err.message };
-  } finally {
-    clearTimeout(minuteur);
-  }
+export async function envoyerLot(charges, options) {
+  const r = await appelerResend('/emails/batch', charges, TIMEOUT_MS * 2, options && options.idempotence);
+  if (!r.ok) return r;
+  const liste = (r.data && (r.data.data || r.data)) || [];
+  return { ok: true, ids: Array.isArray(liste) ? liste.map((x) => x && x.id) : [] };
 }
+
 
 /**
  * Le site est-il bien à l'origine de cet appel ?
@@ -349,32 +478,98 @@ export async function envoyerLot(charges) {
  * envoie à des tiers un accusé de réception Melodia, pas un message
  * de son choix.
  */
+/**
+ * Origine autorisée : le domaine de production, et les aperçus de CE
+ * projet seulement. Un aperçu d'un autre projet Vercel (*.vercel.app)
+ * n'est pas une préproduction Melodia.
+ */
 export function origineAutorisee(req) {
-  const permis = [SITE, 'https://melodia-funebre.fr', 'https://www.melodia-funebre.fr'];
-  if (process.env.VERCEL_URL) permis.push('https://' + process.env.VERCEL_URL);
   const o = req.headers && (req.headers.origin || req.headers.Origin);
-  if (!o) return false;
-  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return true;   /* développement */
-  if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(o)) return true;         /* préproduction */
-  return permis.indexOf(o) !== -1;
+  if (!o || typeof o !== 'string') return false;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return true;
+  let hote = '';
+  try { hote = new URL(o).host; } catch (e) { return false; }
+  const permis = new Set(['melodia-funebre.fr', 'www.melodia-funebre.fr']);
+  [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+    .filter(Boolean)
+    .forEach((h) => permis.add(String(h).replace(/^https?:\/\//, '')));
+  if (permis.has(hote)) return true;
+  return /^melodia-funebre(-[a-z0-9-]+)?\.vercel\.app$/i.test(hote);
+}
+
+/** Reflète l'origine seulement si elle est dans la liste. Jamais « * ». */
+export function entetesOrigine(req, res, methodes) {
+  const o = req.headers && (req.headers.origin || req.headers.Origin);
+  if (o && origineAutorisee(req)) {
+    res.setHeader('Access-Control-Allow-Origin', o);
+    res.setHeader('Vary', 'Origin');
+  }
+  res.setHeader('Access-Control-Allow-Methods', methodes || 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 }
 
 /**
- * Limite de débit, en mémoire de l'instance.
+ * Limite de débit.
  *
- * Vercel démarre plusieurs instances en parallèle : ce compteur n'est
- * donc pas un plafond global, et ne prétend pas l'être. Il coupe les
- * rafales — le cas réel d'un script qui martèle le point d'entrée —
- * sans base de données ni dépendance supplémentaire.
+ * Quand la migration 20261102_06 est appliquée et que la clé de
+ * service est posée, le compteur vit dans public.rate_limits (seau
+ * « melodia ») : il tient entre les instances. Sinon — fonction
+ * absente, clé absente, base injoignable — on retombe sur la mémoire
+ * de l'instance, pour que l'appel ne réponde pas 500. Ce repli ne
+ * prétend pas être un plafond global.
  */
+const SB_URL = (process.env.SUPABASE_URL || 'https://lgqmfzbxceitddrqqfdf.supabase.co').replace(/\/+$/, '');
+const SB_SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+
+/**
+ * En-têtes de la clé de service, ou null sans clé.
+ *
+ * Deux formats coexistent chez Supabase : l'ancienne clé « service_role »
+ * est un JWT (eyJ…) et se passe aussi en « Authorization: Bearer » ; la
+ * nouvelle clé secrète (sb_secret_…) n'est PAS un JWT : envoyée en
+ * Bearer, PostgREST la rejette. On ne la passe alors qu'en « apikey ».
+ * Une URL (par ex. la page des clés du tableau de bord) n'est pas une
+ * clé : on refuse de l'envoyer, pour éviter un 401 « Invalid API key ».
+ */
+export function entetesService(extra) {
+  const cle = String(SB_SERVICE || '').trim();
+  if (!cleServiceValide(cle)) return null;
+  const h = { apikey: cle };
+  if (cle.startsWith('eyJ')) h.Authorization = 'Bearer ' + cle;
+  return Object.assign(h, extra || {});
+}
+
 const compteurs = new Map();
-export function tropSouvent(cle, max, fenetreMs) {
+let limiteAbsente = false;
+
+function tropSouventMemoire(cle, max, fenetreMs) {
   const t = Date.now();
   const e = compteurs.get(cle);
   if (!e || t > e.fin) { compteurs.set(cle, { n: 1, fin: t + fenetreMs }); return false; }
   e.n += 1;
-  if (compteurs.size > 500) {                       /* la mémoire d'une instance n'est pas extensible */
+  if (compteurs.size > 500) {
     for (const [k, v] of compteurs) if (t > v.fin) compteurs.delete(k);
   }
   return e.n > max;
+}
+
+export async function tropSouvent(cle, max, fenetreMs) {
+  if (!limiteAbsente && SB_SERVICE) {
+    try {
+      const r = await fetch(SB_URL + '/rest/v1/rpc/melodia_trop_souvent', {
+        method: 'POST',
+        headers: entetesService({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ p_cle: String(cle).slice(0, 200), p_max: max, p_fenetre_ms: fenetreMs })
+      });
+      const texte = await r.text();
+      if (r.status === 404 || /melodia_trop_souvent|PGRST202|42883|42P01/i.test(texte)) {
+        limiteAbsente = true;
+      } else if (r.ok) {
+        let d = null;
+        try { d = JSON.parse(texte); } catch (e) { d = null; }
+        return d === true;
+      }
+    } catch (e) { /* base injoignable : le repli mémoire prend le relais */ }
+  }
+  return tropSouventMemoire(cle, max, fenetreMs);
 }

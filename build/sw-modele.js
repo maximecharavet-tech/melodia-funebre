@@ -63,7 +63,9 @@ const PRECHARGE = __PRECHARGE__;
    exactement la raison pour laquelle les pages mémoriales y figurent
    déjà. Et le studio ne doit pas servir une version gardée de côté
    à quelqu'un qui vient déposer son mot. */
-const JAMAIS = /\/(api|rest|auth|pour|carte)\/|supabase\.co|\/m\/|\/a\/|un-mot-pour-toi|hommage\.html|dashboard-|espace\.html|compte\.html|config\.js/;
+/* Les ressources de la console Pro, servies réseau d'abord (voir plus bas). */
+const PRO = /^\/(?:assets\/js\/pro\/|assets\/css\/pro\.css|assets\/i18n\/|assets\/js\/vendor\/melodia[-_]pro|assets\/img\/pro\/|pro\.webmanifest)/;
+const JAMAIS = /\/(api|rest|auth|pour|carte)\/|supabase\.co|\/m\/|\/a\/|un-mot-pour-toi|hommage\.html|dashboard-|espace\.html|compte\.html|\/espace(?:$|\?|\/)|\/compte(?:$|\?|\/)|config\.js/;
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
@@ -103,6 +105,13 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin && !/fonts\.(googleapis|gstatic)\.com/.test(url.hostname)) return;
   if (JAMAIS.test(url.pathname + url.search)) return;
 
+  /* Les plans du hero se lisent en flux, souvent par morceaux (en-tête
+     Range). Les mettre en cache prendrait cinquante mégaoctets sur le
+     téléphone de quelqu'un qui n'a fait que passer, et une réponse 206
+     ne se range pas dans le Cache API. On les laisse au navigateur.
+     Les affiches, elles, sont petites : elles suivent le chemin commun. */
+  if (/\/assets\/video\/hero\/.+\.(?:mp4|webm)$/i.test(url.pathname)) return;
+
   /* ─── Les pages : réseau d'abord, cache en repli ─── */
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
@@ -141,6 +150,28 @@ self.addEventListener('fetch', (e) => {
          morceau de fichier, pas le fichier. */
       if (rep.ok && rep.status === 200) { c.put(req, rep.clone()); bornerSons(); }
       return rep;
+    })());
+    return;
+  }
+
+  /* ─── La console Pro (/pro) : réseau d'abord ───
+     Ses modules ES se chargent sans empreinte : un « import » ne porte pas
+     de « ?v= ». Servis « cache d'abord » comme le reste, ils resteraient
+     figés jusqu'au prochain changement de l'accueil — une correction de la
+     console ne parviendrait pas à qui l'a déjà ouverte, c'est-à-dire
+     exactement la panne que la règle 1 interdit. On sert donc le réseau,
+     et la copie gardée seulement hors ligne. Les appels /api/pro restent
+     dans JAMAIS : ni données de dossier ni réponse d'API en cache. */
+  if (PRO.test(url.pathname) && !/[?&]v=/.test(url.search)) {
+    e.respondWith((async () => {
+      const c = await caches.open(ACTIFS);
+      try {
+        const rep = await fetch(req);
+        if (rep.ok) c.put(req, rep.clone());
+        return rep;
+      } catch (err) {
+        return (await c.match(req)) || Response.error();
+      }
     })());
     return;
   }

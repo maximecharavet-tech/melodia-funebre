@@ -10,6 +10,8 @@
     "dev:lan": "node scripts/serve-lan.js",
     "dev:python": "python3 -m http.server 3000",
     "check": "node scripts/check.js",
+    "test": "node --test \"tests/api/*.test.mjs\" \"tests/pro/*.test.mjs\" \"lib/julie/*.test.cjs\"",
+    "test:api": "node --test \"tests/api/*.test.mjs\"",
     "deploy": "npx vercel --prod",
     "dev:full": "npx vercel dev",
     "pages": "node build/build.js",
@@ -17,6 +19,11 @@
     "pdf:relire": "node scripts/relire-pdf.js",
     "partage": "node build/partage-images.js",
     "video": "node build/video.js",
-    "indexnow": "node scripts/indexnow.js"
+    "indexnow": "node scripts/indexnow.js",
+    "build:wasm": "bash scripts/build-wasm.sh",
+    "test:julie": "for t in lib/julie/*.test.cjs; do node --test $t || exit 1; done",
+    "test:pro": "node --test tests/pro/*.test.mjs",
+    "test:sql": "node scripts/prouver-migrations.mjs",
+    "test:e2e": "node tests/e2e/pro.e2e.mjs"
   }
 }

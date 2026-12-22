@@ -40,7 +40,7 @@
    mégaoctets sur le forfait de quelqu'un qui voulait lire une page.
    ═══════════════════════════════════════════════════════════════ */
 
-const VERSION = 'ae8e8699f2';
+const VERSION = 'a6ffcd9e20';
 const COQUILLE = 'melodia-coquille-' + VERSION;
 const ACTIFS   = 'melodia-actifs-'   + VERSION;
 const SONS     = 'melodia-sons-'     + VERSION;
@@ -62,19 +62,23 @@ const PRECHARGE = [
   "/404",
   "/assets/img/icons/icon-48.png?v=08368217",
   "/assets/img/icons/icon-180.png?v=77f4ddbf",
-  "/assets/css/style.css?v=aa8861a7",
+  "/assets/css/style.min.css?v=f6444ef6",
   "/assets/img/intro-logo-360.webp?v=f1f2e4f6",
   "/assets/img/logo-melodia-160.webp?v=d5ed7d92",
   "/assets/img/maxime-128.webp?v=59ad45f3",
   "/assets/img/hyper-engine-80.webp?v=0f6180f0",
-  "/assets/js/content.js?v=b3438db0",
-  "/assets/js/main.js?v=9608f633",
+  "/assets/js/content.js?v=519135cc",
+  "/assets/js/main.js?v=5bb569f1",
   "/assets/js/application.js?v=7f9b3448",
   "/assets/js/rappel.js?v=1840ff2c",
   "/assets/js/courrier.js?v=7feee7d2",
   "/assets/js/ornements.js?v=b37cef91",
   "/assets/js/motion.js?v=59d24715",
-  "/assets/js/catalogue.js?v=937566dc",
+  "/assets/js/hero-film.js?v=6e0c662c",
+  "/assets/js/catalogue.js?v=cd39baf4",
+  "/assets/js/vendor/motion-mini-14.12.min.js?v=c2bb143b",
+  "/assets/js/recueil.js?v=8f46517e",
+  "/assets/js/lumiere-3d.js?v=0bf7cd76",
   "/site.webmanifest",
   "/assets/img/icons/icon-192.png",
   "/assets/img/icons/icon-512.png"
@@ -94,7 +98,9 @@ const PRECHARGE = [
    exactement la raison pour laquelle les pages mémoriales y figurent
    déjà. Et le studio ne doit pas servir une version gardée de côté
    à quelqu'un qui vient déposer son mot. */
-const JAMAIS = /\/(api|rest|auth|pour|carte)\/|supabase\.co|\/m\/|\/a\/|un-mot-pour-toi|hommage\.html|dashboard-|espace\.html|compte\.html|config\.js/;
+/* Les ressources de la console Pro, servies réseau d'abord (voir plus bas). */
+const PRO = /^\/(?:assets\/js\/pro\/|assets\/css\/pro\.css|assets\/i18n\/|assets\/js\/vendor\/melodia[-_]pro|assets\/img\/pro\/|pro\.webmanifest)/;
+const JAMAIS = /\/(api|rest|auth|pour|carte)\/|supabase\.co|\/m\/|\/a\/|un-mot-pour-toi|hommage\.html|dashboard-|espace\.html|compte\.html|\/espace(?:$|\?|\/)|\/compte(?:$|\?|\/)|config\.js/;
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
@@ -134,6 +140,13 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin && !/fonts\.(googleapis|gstatic)\.com/.test(url.hostname)) return;
   if (JAMAIS.test(url.pathname + url.search)) return;
 
+  /* Les plans du hero se lisent en flux, souvent par morceaux (en-tête
+     Range). Les mettre en cache prendrait cinquante mégaoctets sur le
+     téléphone de quelqu'un qui n'a fait que passer, et une réponse 206
+     ne se range pas dans le Cache API. On les laisse au navigateur.
+     Les affiches, elles, sont petites : elles suivent le chemin commun. */
+  if (/\/assets\/video\/hero\/.+\.(?:mp4|webm)$/i.test(url.pathname)) return;
+
   /* ─── Les pages : réseau d'abord, cache en repli ─── */
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
@@ -172,6 +185,28 @@ self.addEventListener('fetch', (e) => {
          morceau de fichier, pas le fichier. */
       if (rep.ok && rep.status === 200) { c.put(req, rep.clone()); bornerSons(); }
       return rep;
+    })());
+    return;
+  }
+
+  /* ─── La console Pro (/pro) : réseau d'abord ───
+     Ses modules ES se chargent sans empreinte : un « import » ne porte pas
+     de « ?v= ». Servis « cache d'abord » comme le reste, ils resteraient
+     figés jusqu'au prochain changement de l'accueil — une correction de la
+     console ne parviendrait pas à qui l'a déjà ouverte, c'est-à-dire
+     exactement la panne que la règle 1 interdit. On sert donc le réseau,
+     et la copie gardée seulement hors ligne. Les appels /api/pro restent
+     dans JAMAIS : ni données de dossier ni réponse d'API en cache. */
+  if (PRO.test(url.pathname) && !/[?&]v=/.test(url.search)) {
+    e.respondWith((async () => {
+      const c = await caches.open(ACTIFS);
+      try {
+        const rep = await fetch(req);
+        if (rep.ok) c.put(req, rep.clone());
+        return rep;
+      } catch (err) {
+        return (await c.match(req)) || Response.error();
+      }
     })());
     return;
   }

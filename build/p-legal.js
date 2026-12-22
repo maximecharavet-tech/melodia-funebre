@@ -167,10 +167,13 @@ const confid = legal(
   <li><strong>PayPal</strong> — traitement des paiements (Melodia Funèbre n'a jamais accès à vos coordonnées bancaires) ;</li>
   <li><strong>Supabase Inc.</strong> — hébergement de la base de données (comptes, commandes et briefs). Les données sont stockées dans l'Union européenne, région Irlande (eu-west-1) ;</li>
   <li><strong>Resend</strong> — acheminement des courriels de confirmation, de suivi et de livraison ;</li>
-  <li><strong>Mistral AI</strong> (France) — aide à la rédaction des paroles à partir du brief. Les données sont traitées dans l'Union européenne.</li>
+  <li><strong>Un prestataire européen d'aide à la rédaction</strong> — première mise en forme des paroles à partir du brief, relue ensuite par nos soins. Les données sont traitées dans l'Union européenne. Le nom de ce prestataire vous est communiqué sur simple demande à l'adresse ci-dessous.</li>
 </ul>
 <p>L'hébergement du site par Vercel Inc. implique un transfert de données vers les États-Unis. Il est encadré par les clauses contractuelles types de la Commission européenne. La base de données, elle, ne quitte pas l'Union européenne.</p>
 <p>Lorsqu'une commande provient d'une agence partenaire, celle-ci a accès au statut d'avancement des commandes qu'elle a elle-même transmises.</p>
+
+<h2>Prospection des professionnels du funéraire</h2>
+<p>Melodia Funèbre écrit aux entreprises de services funéraires pour leur présenter son offre. Les coordonnées professionnelles utilisées proviennent des registres publics des entreprises (SIRENE) et des sites des établissements. Les liens d'écoute de ces courriels portent un identifiant de l'établissement : quand une écoute dépasse vingt secondes, le titre écouté et sa durée sont notés dans la fiche de l'établissement, afin de le recontacter au bon moment. <strong>Aucun cookie, aucun pixel</strong>, aucune adresse IP n'est conservée. Ces informations sont gardées <strong>3 ans au plus</strong>. Chaque courriel permet de s'opposer en un clic ou en répondant STOP.</p>
 
 <h2>Stockage local sur votre appareil</h2>
 <p>Le site enregistre certaines informations dans le stockage local de votre navigateur : le brouillon de commande en cours, afin que vous puissiez interrompre et reprendre votre saisie, ainsi que votre session si vous disposez d'un compte. Ces données restent sur votre appareil et peuvent être effacées à tout moment en vidant les données du site dans votre navigateur.</p>

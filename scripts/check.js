@@ -4,14 +4,31 @@ const fs = require('fs');
 const files = [
   'index.html', 'processus.html', 'demos.html', 'rites.html', 'offres.html', 'professionnels.html',
   'contact.html', 'qui-sommes-nous.html', 'hyper-ai-engine.html', 'application.html', 'sw.js', 'assets/js/application.js', 'rejoindre.html', 'compte.html', 'espace.html', 'dashboard-partenaire.html', 'dashboard-master.html', 'dashboard-commercial.html',
+  /* Console Julie v2 */
+  'assets/js/vendor/julie_v2.wasm', 'assets/js/vendor/julie-wasm-glue.js', 'assets/js/vendor/julie-fallback.js', 'assets/js/julie/julie-core.js', 'assets/js/julie/julie-compat.js', 'assets/js/julie/julie-motion.js', 'assets/js/julie/julie-journee.js', 'assets/js/julie/julie-pipeline.js', 'assets/js/julie/julie-sequences.js', 'assets/js/julie/julie-csv.js', 'assets/js/julie/julie-dashboard.js', 'assets/js/julie/julie-apercu.js', 'assets/js/julie/julie-composeur.js', 'assets/js/julie/julie-onboarding.js', 'assets/js/julie/julie-mobile.js', 'assets/js/julie/julie-bridge.js', 'assets/js/julie/julie-vente.js', 'assets/js/julie/julie-actions.js', 'assets/js/julie/julie-taches.js', 'assets/js/julie/julie-appel.js', 'assets/js/julie/julie-fiche.js', 'assets/js/julie/julie-proposition.js', 'assets/js/julie/julie-partenaires.js', 'assets/js/julie/julie-medias.js', 'assets/css/julie-medias.css', 'assets/medias/medias.json', 'api/medias-generer.js', 'api/_medias.js', 'api/ecoute.js', 'api/_ecoute.js', 'assets/css/julie-vente.css', 'assets/css/julie.css', 'assets/css/julie-motion.css', 'assets/css/julie-dashboard.css', 'assets/css/julie-apercu.css', 'assets/css/julie-ui.css', 'api/_courrier-v2.js', 'api/prospect-ia.js', 'api/prospect-doublon.js',
   'chanson-hommage.html', 'qr-code-memorial.html',
   'mentions-legales.html', 'cgv.html', 'confidentialite.html', '404.html',
-  'assets/css/style.css', 'assets/css/dashboard.css',
+  'assets/css/style.css', 'assets/css/style.min.css', 'assets/css/dashboard.css',
   'assets/js/main.js', 'assets/js/catalogue.js', 'assets/js/order.js', 'assets/js/atelier-music.js',
   'assets/js/content.js', 'assets/js/proprietaire.js', 'assets/js/intranet.js', 'assets/js/livraison.js', 'assets/js/rappel.js', 'assets/js/commercial.js', 'assets/js/courrier.js', 'assets/js/ornements.js', 'api/lead.js', 'api/prospects.js', 'assets/data/content.json',
-  'api/_courrier.js', 'api/famille.js', 'api/prospect-mail.js',
+  'api/_courrier.js', 'api/famille.js', 'api/prospect-mail.js', 'api/prospect-webhook.js',
+  'lib/prospect-outils.cjs', 'lib/modeles-prospect.cjs', 'api/_prospect-outils.js', 'api/_modeles-prospect.js',
+  'assets/js/modeles-julie.js', 'assets/data/modeles-julie.json',
+  'documents/melodia-brochure-professionnels.pdf',
+  'documents/melodia-brochure-pompes-funebres.pdf',
+  'documents/melodia-brochure-marbriers.pdf',
+  'documents/melodia-brochure-crematoriums.pdf',
+  'documents/melodia-brochure-pompes-funebres-v2.pdf',
+  'documents/melodia-brochure-marbriers-v2.pdf',
+  'documents/melodia-brochure-crematoriums-v2.pdf',
+  'documents/melodia-brochure-prestige-offrande.pdf',
+  'documents/melodia-brochure-prestige-ecoute.pdf',
+  'documents/melodia-brochure-prestige-art.pdf',
+  'documents/melodia-brochure-souvenirs-qui-resonnent.pdf',
+  'documents/melodia-brochure-ceremonie.pdf',
+  'documents/melodia-brochure-ecoute-exemples.pdf',
   'assets/js/auth.js', 'assets/js/config.js', 'assets/js/candidature.js', 'assets/js/espace.js',
-  'assets/js/collaborateur-mails.js', 'assets/js/collaborateur-espace.js', 'assets/css/collaborateur.css',
+  'assets/js/collaborateur-mails.js', 'assets/js/collaborateur-lot.js', 'api/_lot-envoi.js', 'api/_envoi-unique.js', 'assets/js/collaborateur-espace.js', 'assets/css/collaborateur.css',
   'assets/js/signatures.js', 'assets/js/qr.js', 'assets/img/equipe/julie-serve.jpg', 'assets/img/courriel/banniere.jpg',
   'assets/img/logo-melodia.jpg', 'assets/img/logo-melodia-complet.jpg', 'assets/img/logo-melodia-anime.mp4',
   'assets/img/plaque-qr-700.webp', 'assets/img/plaque-qr-700.jpg',
@@ -21,7 +38,11 @@ const files = [
   'assets/img/icons/icon-48.png', 'assets/img/icons/icon-32.png',
   'assets/img/icons/icon-180.png', 'assets/img/icons/maskable-512.png',
   'api/generate-music.js', 'api/music-status.js', 'api/music-config.js', 'api/generate-lyrics.js',
-  'vercel.json', 'robots.txt', 'sitemap.xml'
+  'vercel.json', 'robots.txt', 'sitemap.xml',
+  /* Melodia Funèbre Pro (console /pro) */
+  'pro.html', 'pro.webmanifest', 'assets/css/pro.css', 'assets/i18n/pro.fr.json', 'assets/js/pro/app.js', 'assets/js/pro/donnees.js',
+  'assets/js/vendor/melodia_pro.wasm', 'assets/js/vendor/melodia-pro-glue.js', 'lib/pro/socle.cjs', 'lib/pro/noyau.cjs',
+  'api/pro/checkout.js', 'api/pro/stripe-webhook.js', 'api/pro/memorial.js', '.well-known/assetlinks.json'
 ];
 
 /* Les hommages étaient listés à la main, et la liste avait pris du
@@ -70,6 +91,19 @@ try {
    l'ouverture du fichier, jamais avant — d'où ce contrôle, qui vérifie
    aussi que le PDF n'est pas un fichier vide de zéro octet. */
 for (const [f, mini] of [['documents/melodia-brochure-partenaire.pdf', 400],
+                         ['documents/melodia-brochure-professionnels.pdf', 400],
+                         ['documents/melodia-brochure-pompes-funebres.pdf', 400],
+                         ['documents/melodia-brochure-marbriers.pdf', 400],
+                         ['documents/melodia-brochure-crematoriums.pdf', 200],
+                         ['documents/melodia-brochure-pompes-funebres-v2.pdf', 400],
+                         ['documents/melodia-brochure-marbriers-v2.pdf', 400],
+                         ['documents/melodia-brochure-crematoriums-v2.pdf', 400],
+                         ['documents/melodia-brochure-prestige-offrande.pdf', 400],
+                         ['documents/melodia-brochure-prestige-ecoute.pdf', 400],
+                         ['documents/melodia-brochure-prestige-art.pdf', 400],
+                         ['documents/melodia-brochure-souvenirs-qui-resonnent.pdf', 400],
+                         ['documents/melodia-brochure-ceremonie.pdf', 400],
+                         ['documents/melodia-brochure-ecoute-exemples.pdf', 400],
                          ['documents/melodia-manuel-de-vente.pdf', 200],
                          ['documents/melodia-plan-linkedin.pdf', 200],
                          ['documents/melodia-plan-reseaux-sociaux.pdf', 200]]) {
@@ -591,6 +625,15 @@ for (const p of pages) {
   }
 }
 
+/* Le manifeste de la console Pro non plus. */
+try {
+  const man = JSON.parse(fs.readFileSync('pro.webmanifest', 'utf8'));
+  for (const ic of [...(man.icons || []), ...(man.screenshots || [])]) {
+    const f = ic.src.replace(/^\//, '').replace(/\?.*$/, '');
+    if (!fs.existsSync(f)) { console.error('  ICÔNE MANQUANTE (pro)', ic.src); ok = false; }
+  }
+} catch (e) { console.error('  pro.webmanifest illisible :', e.message); ok = false; }
+
 /* Le manifeste ne doit pas référencer d'icône absente. */
 try {
   const man = JSON.parse(fs.readFileSync('site.webmanifest', 'utf8'));
@@ -949,9 +992,60 @@ try {
   }
 }
 
+/* ─── Ce que lisent les moteurs et les assistants ───
+   Un bloc JSON-LD mal formé est ignoré en silence par Google : aucune
+   erreur visible, simplement plus de données structurées. On les
+   relit donc tous. Chaque page indexée doit aussi se déclarer comme
+   page (WebPage ou sous-type) et nommer la maison qui la publie.
+   robots.txt : un robot nommé ignore le groupe « * », donc chaque
+   groupe doit fermer /api/ lui-même. */
+{
+  const mauvais = [];
+  let blocs = 0, pages = 0;
+  const TYPES_PAGE = /"@type":"(WebPage|AboutPage|ContactPage|CollectionPage|ItemPage)"/;
+  for (const f of fs.readdirSync('.').filter((x) => x.endsWith('.html'))) {
+    const src = fs.readFileSync(f, 'utf8');
+    for (const m of src.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+      blocs++;
+      try { JSON.parse(m[1]); } catch (e) { mauvais.push(f + ' : JSON-LD illisible (' + e.message + ')'); }
+    }
+    if (/content="noindex/.test(src) || f === '404.html') continue;
+    pages++;
+    if (!TYPES_PAGE.test(src)) mauvais.push(f + ' : aucune entité WebPage');
+    if (!/"@type":"Organization"/.test(src)) mauvais.push(f + ' : la maison (Organization) n’est pas déclarée');
+  }
+  const robots = fs.readFileSync('robots.txt', 'utf8');
+  const groupes = robots.split(/\n\s*\n/).filter((g) => /^User-agent:/m.test(g));
+  groupes.forEach((g) => {
+    if (!/^Disallow: \/api\/$/m.test(g)) {
+      mauvais.push('robots.txt : un groupe n’interdit pas /api/ (' + (g.match(/^User-agent: (.+)$/m) || [])[1] + ')');
+    }
+  });
+  if (!/^Sitemap: https:\/\/melodia-funebre\.fr\/sitemap\.xml$/m.test(robots)) mauvais.push('robots.txt : Sitemap absent');
+  for (const f of ['llms.txt', 'llms-full.txt']) {
+    if (!fs.existsSync(f) || fs.statSync(f).size < 1000) mauvais.push(f + ' absent ou vide');
+  }
+  if (mauvais.length) {
+    console.error('  DONNÉES POUR MOTEURS ET ASSISTANTS :');
+    mauvais.forEach((x) => console.error('         ' + x));
+    ok = false;
+  } else {
+    console.log('  ok   ' + blocs + ' blocs JSON-LD valides, ' + pages + ' pages indexées déclarées (page + maison), robots.txt et llms*.txt cohérents');
+  }
+}
+
 /* Le message de fin doit dire ce qui ne va pas. « Des fichiers
    manquent » sur un écart de tarif envoie chercher au mauvais
    endroit. */
+/* Bibliothèque Julie, CSV, pièce jointe et signature Resend. */
+console.log('\nCourriels Julie');
+try {
+  if (!require('./check-mails.js')()) ok = false;
+} catch (e) {
+  console.error('  ECHEC scripts/check-mails.js — ' + e.message);
+  ok = false;
+}
+
 console.log(ok ? '\nSite complet, liens internes valides.'
                 : '\nLa vérification a échoué — voir les lignes ci-dessus.');
 process.exit(ok ? 0 : 1);

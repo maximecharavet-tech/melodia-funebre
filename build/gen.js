@@ -54,7 +54,8 @@ const MAIL = 'contact@melodia-funebre.fr';
    partages. Trois copies auraient fini par diverger. */
 const SOCIAL = {
   facebook: 'https://www.facebook.com/share/1GUX4Ht8M8/',
-  instagram: 'https://www.instagram.com/melodia_funebre'
+  instagram: 'https://www.instagram.com/melodia_funebre',
+  tiktok: 'https://www.tiktok.com/@melodia.funebre'
 };
 
 /* Adresses sans extension : « cleanUrls » est actif sur Vercel, qui
@@ -82,13 +83,17 @@ const MENU = [
     { titre: 'Commander', liens: [
       ['/offres', 'Offres & tarifs', 'Trois formules, livrées en 24 h'],
       ['/processus', 'Comment ça marche', 'Du premier appel à la cérémonie'],
-      ['/demos', 'Écouter les hommages', 'Des œuvres réelles, composées pour de vraies familles'],
+      ['/demos', 'Écouter les hommages', 'Des hommages de démonstration, à écouter en entier'],
       ['/de-son-vivant', 'De son vivant', 'Offrir la chanson d’une vie'],
       ['/qr-code-memorial', 'La plaque QR mémorial', 'La page souvenir, sur la tombe']] },
     { titre: 'La chanson d’hommage', liens: [
       ['/chanson-hommage', 'Tout savoir', 'Ce qu’elle est, ce qu’elle coûte'],
       ['/chanson-pour-maman-decedee', 'Pour une maman'],
       ['/chanson-pour-papa-decede', 'Pour un papa'],
+      ['/chanson-pour-grand-parent-decede', 'Pour un grand-parent'],
+      ['/chanson-pour-frere-soeur-decede', 'Pour un frère ou une sœur'],
+      ['/chanson-pour-mari-epouse-decede', 'Pour un mari ou une épouse'],
+      ['/chanson-pour-ami-decede', 'Pour un ami'],
       ['/musique-obseques-instrumentale', 'Sans paroles : l’instrumental'],
       ['/musique-ceremonie-civile', 'Pour une cérémonie civile']] },
     { titre: 'Guides', liens: [
@@ -108,6 +113,7 @@ const MENU = [
       ['/contact', 'Prendre rendez-vous', 'Une démonstration de vingt minutes']] }],
     vedette: { href: '/professionnels#calculateur', sur: 'Pour votre agence', titre: '179 € nets', texte: 'par hommage Prestige vendu. Sans stock, sans charge technique.' } },
   { href: '/demos', label: 'Écouter' },
+  { href: '/telechargements', label: 'Téléchargements' },
   { id: 'maison', label: 'La maison', colonnes: [
     { titre: 'Melodia Funèbre', liens: [
       ['/qui-sommes-nous', 'Qui sommes-nous', 'Une maison française'],
@@ -127,6 +133,10 @@ const GUIDES_CHANSON = [
   ['/processus', 'Comment se compose un hommage musical'],
   ['/chanson-pour-maman-decedee', 'Chanson pour maman décédée'],
   ['/chanson-pour-papa-decede', 'Chanson pour papa décédé'],
+  ['/chanson-pour-grand-parent-decede', 'Chanson pour grand-mère ou grand-père décédé'],
+  ['/chanson-pour-frere-soeur-decede', 'Chanson pour un frère ou une sœur décédé'],
+  ['/chanson-pour-mari-epouse-decede', 'Chanson pour un mari ou une épouse décédé'],
+  ['/chanson-pour-ami-decede', 'Chanson pour un ami décédé'],
   ['/musique-obseques-instrumentale', 'Musique d’obsèques sans paroles'],
   ['/musique-ceremonie-civile', 'Musique pour une cérémonie civile'],
   ['/musique-cremation', 'La musique en crémation'],
@@ -202,6 +212,60 @@ function titreCourt(titre) {
   return (nu + MARQUE).length <= LIMITE ? nu + MARQUE : nu;
 }
 
+/* ─── La page, en tant qu'entité ───
+   Chaque page indexée déclare ce qu'elle est (une page « à propos », de
+   contact, une collection d'œuvres, une fiche d'œuvre…), à quel site
+   elle appartient et qui la publie. C'est ce lien explicite page → site
+   → maison qui permet aux moteurs et aux assistants de rattacher une
+   réponse lue sur n'importe quelle page à la même entité, sans deviner.
+
+   L'entité « maison » (Organization) est répétée sur les pages qui ne
+   la déclaraient pas encore : une référence « @id » vers une autre page
+   n'est pas suivie par tous les lecteurs, et les fiches d'écoute
+   renvoyaient à une organisation qu'elles ne définissaient nulle part.
+   Rien n'est ajouté qui ne figure déjà dans parts.js (jsonldOrg). */
+/* Chaque page lit le contenu publié dans la base (content.js) : ouvrir
+   la connexion dès l'en-tête évite d'attendre la négociation TLS au
+   moment de la requête (Lighthouse l'estimait à 300 ms). L'adresse est
+   reprise de config.js pour ne pas l'écrire deux fois. */
+const BASE_CONTENU = (() => {
+  try {
+    const c = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets/js/config.js'), 'utf8');
+    const m = c.match(/SUPABASE_URL:\s*'(https:\/\/[^']+)'/);
+    return m ? m[1].replace(/\/+$/, '') : '';
+  } catch (e) { return ''; }
+})();
+
+const TYPES_DE_PAGE = {
+  'qui-sommes-nous.html': 'AboutPage',
+  'contact.html': 'ContactPage',
+  'demos.html': 'CollectionPage',
+  'de-son-vivant.html': 'CollectionPage'
+};
+function grapheDePage(p, url, image) {
+  if (p.noindex || !p.file || p.file === '404.html') return '';
+  const type = p.pageType || TYPES_DE_PAGE[p.file] ||
+               (/^ecouter-/.test(p.file) ? 'ItemPage' : 'WebPage');
+  const noeuds = [{
+    '@context': 'https://schema.org',
+    '@type': type,
+    '@id': url + '#page',
+    url: url,
+    name: p.title.replace(/\s*\|\s*Melodia Funèbre$/, ''),
+    description: p.desc,
+    inLanguage: 'fr-FR',
+    isPartOf: { '@id': SITE + '/#site' },
+    publisher: { '@id': SITE + '/#organisation' },
+    ...(type === 'AboutPage' || type === 'ContactPage' ? { about: { '@id': SITE + '/#organisation' } } : {}),
+    primaryImageOfPage: { '@type': 'ImageObject', url: image }
+  }];
+  const deja = JSON.stringify(p.jsonld || []);
+  const { jsonldOrg, jsonldSite } = require('./parts.js');
+  if (deja.indexOf('"Organization"') === -1) noeuds.push(jsonldOrg);
+  if (deja.indexOf('"WebSite"') === -1) noeuds.push(jsonldSite);
+  return '\n<script type="application/ld+json">' + JSON.stringify(noeuds) + '</script>';
+}
+
 function head(p) {
   /* L'adresse peut être réécrite : « ecouter-x.html » est servi à
      « /ecouter/x », et c'est cette adresse-là qui doit être canonique
@@ -220,7 +284,7 @@ function head(p) {
 <title>${titreCourt(p.title)}</title>
 <meta name="description" content="${p.desc}">
 <link rel="canonical" href="${url}">
-${p.noindex ? '<meta name="robots" content="noindex, follow">\n' : ''}<meta property="og:type" content="${p.ogType || 'website'}">
+${p.noindex ? '<meta name="robots" content="noindex, follow">\n' : '<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">\n'}<meta property="og:type" content="${p.ogType || 'website'}">
 <meta property="og:site_name" content="Melodia Funèbre">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="${p.title}">
@@ -239,12 +303,12 @@ ${p.metas || ''}
 <link rel="icon" type="image/png" sizes="48x48" href="${versionne('assets/img/icons/icon-48.png')}">
 <link rel="apple-touch-icon" href="/assets/img/icons/icon-180.png">
 <link rel="manifest" href="/site.webmanifest">
-<meta name="apple-mobile-web-app-title" content="Melodia">
+${BASE_CONTENU ? `<link rel="preconnect" href="${BASE_CONTENU}" crossorigin>\n` : ''}<meta name="apple-mobile-web-app-title" content="Melodia">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
 <link rel="preload" href="/assets/fonts/cormorant-garamond-normal-latin-abcaa8.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/jost-normal-latin-b58a58.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${versionne('assets/css/style.css')}">
+<link rel="stylesheet" href="${versionne('assets/css/style.min.css')}">
 <noscript><style>
 /* Les blocs révélés au défilement partent à opacité zéro : sans JavaScript
    pour les révéler, la page se servirait presque vide. On les rétablit. */
@@ -252,7 +316,7 @@ ${p.metas || ''}
 /* Sans script, le méga-menu s'ouvre au survol. */
 .nav-groupe:hover .mega{opacity:1!important;visibility:visible!important;transform:none!important;clip-path:none!important}.nav-groupe:hover .mega li,.nav-groupe:hover .mm-titre{opacity:1!important;transform:none!important}
 </style></noscript>
-${p.jsonld ? '<script type="application/ld+json">' + JSON.stringify(p.jsonld) + '</script>' : ''}${p.intro ? `
+${p.jsonld ? '<script type="application/ld+json">' + JSON.stringify(p.jsonld) + '</script>' : ''}${grapheDePage(p, url, image)}${p.intro ? `
 <script>/* Avant le premier rendu : le seuil ne se rejoue pas dans la même session. */
 try{if(sessionStorage.getItem('melodia_intro'))document.documentElement.className+=' intro-off';}catch(e){}</script>
 <noscript><style>.intro{display:none!important}</style></noscript>` : ''}`;
@@ -350,6 +414,7 @@ function footer() {
           <li><a href="/professionnels">Pour les pompes funèbres</a></li>
           <li><a href="/professionnels#partenariat">Devenir partenaire</a></li>
           <li><a href="/professionnels#calculateur">Simuler mes revenus</a></li>
+          <li><a href="/professionnels#console">La console des agences</a></li>
           <li><a href="/qui-sommes-nous">Qui sommes-nous</a></li>
           <li><a href="/rejoindre">Nous rejoindre</a></li>
           <li><a href="/compte">Connexion partenaire</a></li>
@@ -363,9 +428,9 @@ function footer() {
           <li><a href="/contact">Nous écrire</a></li>
           <li><a href="/application">L'application</a></li>
         </ul>
-        <!-- Deux réseaux, pas six : une maison qui affiche des icônes
-             vers des comptes vides paraît plus petite que si elle n'en
-             affichait aucune. -->
+        <!-- Uniquement les comptes de la maison, déjà ouverts. Le
+             LinkedIn de Julie Serve appartient à sa signature, pas au
+             pied de la maison. -->
         <ul class="footer-social" aria-label="Nos réseaux">
           <li><a href="${SOCIAL.facebook}" target="_blank" rel="noopener noreferrer" aria-label="Melodia Funèbre sur Facebook">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 8.5V7c0-.7.3-1 1-1h1.5V3.2A16 16 0 0 0 14.6 3C12.3 3 11 4.4 11 6.7v1.8H8.5V12H11v9h3v-9h2.3l.4-3.5H14z"/></svg>
@@ -373,6 +438,9 @@ function footer() {
           <li><a href="${SOCIAL.instagram}" target="_blank" rel="noopener noreferrer" aria-label="Melodia Funèbre sur Instagram">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="3.8"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none"/></svg>
             <span>Instagram</span></a></li>
+          <li><a href="${SOCIAL.tiktok}" target="_blank" rel="noopener noreferrer" aria-label="Melodia Funèbre sur TikTok">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14.2 3h2.2c.15 1.55 1.15 3 2.55 3.85A6.4 6.4 0 0 0 22 7.6v2.25a8.3 8.3 0 0 1-4.05-1.1v8.15A6.4 6.4 0 0 1 11.5 23 6.4 6.4 0 0 1 5.1 16.6 6.4 6.4 0 0 1 11.5 10.2c.35 0 .7.03 1.05.08v2.35a4.05 4.05 0 0 0-1.05-.15 4.05 4.05 0 0 0-4.05 4.12 4.05 4.05 0 0 0 4.05 4.05 4.05 4.05 0 0 0 4.1-4V3z"/></svg>
+            <span>TikTok</span></a></li>
         </ul>
       </div>
     </div>
@@ -499,7 +567,10 @@ function intro() {
 function comblerHommages(html) {
   if (html.indexOf('{{HOMMAGES}}') === -1) return html;
   const { TRACKS, enLettres } = require('./data.js');
-  return html.split('{{HOMMAGES}}').join(enLettres(TRACKS.length));
+  /* Un message laissé de son vivant n'est pas un hommage : il a sa page
+     (/de-son-vivant) et n'entre pas dans le compte. */
+  const n = TRACKS.filter((t) => (t.categorie || 'hommage') === 'hommage').length;
+  return html.split('{{HOMMAGES}}').join(enLettres(n));
 }
 
 /* ─── Espaces insécables ───

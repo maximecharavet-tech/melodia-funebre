@@ -44,7 +44,7 @@
   var filtreOwner = '';
   var envoiDirect = null;   /* null = inconnu, true/false une fois testé */
 
-  window.logout = function () { window.MelodiaAuth.logout(); location.href = '/compte'; };
+  window.logout = function () { window.MelodiaAuth.logout(); location.replace('/compte'); };
 
   /* ═══ Dates ═══ */
   function jour(d) { return new Date(d).toISOString().slice(0, 10); }
@@ -58,7 +58,7 @@
   }
   function enRetard(p) { return p.relance_le && p.relance_le < aujourdhui() && !estClos(p); }
   function pourAujourdhui(p) { return p.relance_le && p.relance_le <= aujourdhui() && !estClos(p); }
-  function estClos(p) { return p.statut === 'refus' || p.statut === 'partenaire' || p.oppose; }
+  function estClos(p) { return p.statut === 'refus' || p.statut === 'partenaire' || p.statut === 'activee' || p.oppose; }
 
   /* ═══ Casse des noms ═══
      La base SIRENE ne connaît que les capitales : « POMPES FUNEBRES
@@ -107,7 +107,14 @@
 
   /* ═══ Chargement ═══ */
   async function charger() {
-    PROSPECTS = await window.MelodiaProspects.mine();
+    try {
+      PROSPECTS = await window.MelodiaProspects.mine();
+      window.__prospectsErreur = '';
+    } catch (e) {
+      PROSPECTS = PROSPECTS || [];
+      window.__prospectsErreur = (e && e.message) || 'Lecture impossible.';
+      if (window.melodiaToast) window.melodiaToast('Les fiches n’ont pas pu être lues : ' + window.__prospectsErreur);
+    }
     var b = $('badge-pro');
     if (b) b.textContent = PROSPECTS.length;
     var r = $('badge-rel');
@@ -142,11 +149,11 @@
                  '<div class="panel-title">Vos <em>informations</em></div>' +
                  '<div class="panel-sub" style="margin-bottom:1.2rem;">Compte collaborateur</div>' +
                  '<table class="tbl"><tbody>' +
-                   '<tr><td style="color:var(--ash);">Nom</td><td>' + esc(u.name || u.nom || '—') + '</td></tr>' +
+                   '<tr><td style="color:var(--ash);">Nom</td><td>' + esc((window.MelodiaSignature && window.MelodiaSignature.pour(u).nom) || u.name || u.nom || '—') + '</td></tr>' +
                    '<tr><td style="color:var(--ash);">Identifiant</td><td>' + esc(u.email || '—') + '</td></tr>' +
-                   '<tr><td style="color:var(--ash);">Secteur</td><td>' + esc(u.secteur || '—') + '</td></tr>' +
+                   (u.secteur ? '<tr><td style="color:var(--ash);">Secteur</td><td>' + esc(u.secteur) + '</td></tr>' : '') +
                  '</tbody></table>' +
-                 '<button class="btn btn-outline" style="margin-top:1.6rem;" onclick="window.MelodiaAuth.logout();location.href=\'compte.html\';">Se déconnecter</button>' +
+                 '<button type="button" class="btn btn-outline" style="margin-top:1.6rem;" data-act="deconnexion">Se déconnecter</button>' +
                '</div>' +
                (window.MelodiaCampagne ? window.MelodiaCampagne.vueSignature() : '') +
                (window.MelodiaMotDePasse ? window.MelodiaMotDePasse.vue() : '');
@@ -166,6 +173,10 @@
     profil: ['Mon poste', 'Mon <em>profil</em>', vueEsp('profil'), brEsp('profil')],
     julie: ['La maison', 'Julie <em>Serve</em>', vueEsp('julie'), brEsp('julie')],
     mails: ['Courriers', 'Mails <em>tout faits</em>', vueEsp('mails'), brEsp('mails')],
+    pret: ['Courriers', 'Mail <em>prêt à envoyer</em>', vueEsp('pret'), brEsp('pret')],
+    lot: ['Courriers', 'Envoi <em>groupé</em>',
+          function () { return window.MelodiaLot ? window.MelodiaLot.vue() : '<div class="form-msg err" style="display:block;">Le module n\'a pas été chargé.</div>'; },
+          function () { if (window.MelodiaLot) window.MelodiaLot.brancher(); }],
     posts: ['Réseaux', 'Publications <em>prêtes</em>', vueEsp('posts'), brEsp('posts')],
     kit: ['Ressources', 'Kit <em>média</em>', vueEsp('kit'), function () {}],
     ecoute: ['Le fonds', 'Écouter les <em>exemples</em>', vueEsp('ecoute'), brEsp('ecoute')],
@@ -197,6 +208,30 @@
     };
   }
 
+  function vueHash() {
+    return (location.hash || '').replace(/^#/, '').split('?')[0];
+  }
+
+  function ouvrirPret(siret, modele) {
+    var p = siret ? PROSPECTS.filter(function (x) { return x.siret === siret; })[0] : null;
+    if (window.MelodiaEspace && window.MelodiaEspace.prefillPret) {
+      window.MelodiaEspace.prefillPret({
+        siret: siret || '',
+        id: modele || 'seq-1',
+        vars: p ? { dirigeant: p.dirigeant || '', agence: p.nom || '', ville: p.ville || '' } : {},
+        dest: (p && p.email) || ''
+      });
+    }
+    var q = '';
+    if (siret) q = '?siret=' + encodeURIComponent(siret);
+    if (modele) q += (q ? '&' : '?') + 'modele=' + encodeURIComponent(modele);
+    if (history.replaceState) {
+      try { history.replaceState(null, '', '#pret' + q); } catch (e) {}
+    }
+    go('pret');
+  }
+  window.ouvrirPret = ouvrirPret;
+
   function go(v) {
     vueCourante = v;
     var def = VUES[v] || VUES.accueil;
@@ -204,7 +239,8 @@
     $('head-title').innerHTML = def[1];
     $('view').innerHTML = def[2]();
     def[3]();
-    if (history.replaceState) {
+    /* Une vue qui porte un paramètre (#fiche?siret=…) le garde : recharger rouvre la même fiche. */
+    if (history.replaceState && !(vueHash() === v && location.hash.indexOf('?') > 0)) {
       try { history.replaceState(null, '', '#' + v); } catch (e) {}
     }
     Array.prototype.forEach.call(document.querySelectorAll('.side-item'), function (b) {
@@ -213,8 +249,18 @@
     window.scrollTo(0, 0);
   }
   window.go = go;
+  /* Console v2 : les vues Julie (Ma journée, Pipeline, Composer…) s'inscrivent
+     ici, dans le même routeur, sans toucher aux vues existantes. */
+  window.MelodiaConsole = {
+    ajouterVue: function (id, def) { VUES[id] = def; },
+    courante: function () { return vueCourante; },
+    /* Le portefeuille chargé, et sa relecture : partagés avec la fiche agence et le mode appel. */
+    prospects: function () { return PROSPECTS; },
+    recharger: function () { return charger(); },
+    estMaitre: EST_MAITRE
+  };
   window.addEventListener('hashchange', function () {
-    var h = (location.hash || '').replace(/^#/, '');
+    var h = vueHash();
     if (VUES[h] && h !== vueCourante) go(h);
   });
 
@@ -229,7 +275,7 @@
     var retard = aFaire.filter(enRetard);
     var sansMail = PROSPECTS.filter(function (p) { return !p.email && !estClos(p); });
     var sansSuite = PROSPECTS.filter(function (p) { return !p.relance_le && !estClos(p); });
-    var partenaires = compte('partenaire');
+    var partenaires = compte('partenaire') + compte('activee');
     var taux = total ? Math.round(partenaires / total * 100) : 0;
 
     /* Activité des trente derniers jours, lue dans les journaux */
@@ -264,7 +310,7 @@
         '<div class="panel-head"><div><div class="panel-title">À faire <em>aujourd\'hui</em></div>' +
         '<div class="panel-sub">' + aFaire.length + ' fiche' + (aFaire.length > 1 ? 's' : '') +
         (retard.length ? ' — dont ' + retard.length + ' en retard' : '') + '</div></div>' +
-        '<button class="btn btn-gold btn-sm" onclick="go(\'relances\')">Ouvrir la file</button></div>' +
+        '<button type="button" class="btn btn-gold btn-sm" data-act="go" data-arg="relances">Ouvrir la file</button></div>' +
         aFaire.slice(0, 6).map(ligneCourte).join('') +
       '</div>' : '') +
 
@@ -301,7 +347,7 @@
         '<div class="panel-head"><div><div class="panel-title">Coordonnées <em>à compléter</em></div>' +
         '<div class="panel-sub">' + sansMail.length + ' fiche' + (sansMail.length > 1 ? 's sont' : ' est') +
         ' sans adresse email — l\'annuaire public n\'en publie pas</div></div>' +
-        '<button class="btn btn-outline btn-sm" onclick="go(\'prospects\')">Compléter</button></div>' +
+        '<button type="button" class="btn btn-outline btn-sm" data-act="go" data-arg="prospects">Compléter</button></div>' +
         sansMail.slice(0, 5).map(ligneCourte).join('') +
       '</div>' : '') +
 
@@ -351,6 +397,7 @@
         '</div>' +
         '<div style="display:flex;gap:.5rem;align-items:center;">' +
           '<span class="pill" style="color:' + s.color + ';border-color:' + s.color + '55;">' + s.label + '</span>' +
+          (p.email && !p.oppose ? '<button class="btn btn-outline btn-sm" type="button" data-pret-mail="' + esc(p.siret) + '">Mail prêt</button>' : '') +
           '<button class="own-mini" data-aller-fiche="' + esc(p.siret) + '" title="Ouvrir la fiche">→</button>' +
         '</div>' +
       '</div>' +
@@ -373,6 +420,11 @@
         go('prospects');
       });
     });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pret-mail]'), function (b) {
+      b.addEventListener('click', function () {
+        ouvrirPret(b.getAttribute('data-pret-mail'), b.getAttribute('data-pret-modele') || undefined);
+      });
+    });
   }
   var ouvrirApres = null;
   /* Les fiches cochées pour une campagne, par SIRET. Gardées d'une vue
@@ -393,7 +445,7 @@
     return '<div class="panel">' +
         '<div class="panel-head"><div><div class="panel-title">À faire <em>maintenant</em></div>' +
         '<div class="panel-sub">' + (liste.length ? liste.length + ' fiche' + (liste.length > 1 ? 's' : '') + ' arrivée' + (liste.length > 1 ? 's' : '') + ' à échéance' : 'Rien en attente — profitez-en pour prospecter') + '</div></div>' +
-        '<button class="btn btn-outline btn-sm" onclick="go(\'recherche\')">Ajouter des agences</button></div>' +
+        '<button type="button" class="btn btn-outline btn-sm" data-act="go" data-arg="recherche">Ajouter des agences</button></div>' +
         (liste.length ? liste.map(fiche).join('') :
           '<p style="color:var(--ash);font-size:.9rem;">Aucune action prévue aujourd\'hui.</p>') +
       '</div>' +
@@ -511,19 +563,31 @@
       b.addEventListener('click', async function () {
         var e = d.resultats.filter(function (x) { return x.siret === b.dataset.ajout; })[0];
         if (!e) return;
-        await ajouter(e, d.type);
-        b.outerHTML = '<span class="pill" style="color:var(--green);border-color:rgba(74,222,128,.35);">Ajoutée</span>';
+        b.disabled = true;
+        try {
+          await ajouter(e, d.type);
+          b.outerHTML = '<span class="pill" style="color:var(--green);border-color:rgba(74,222,128,.35);">Ajoutée</span>';
+        } catch (err) {
+          b.disabled = false;
+          if (window.melodiaToast) window.melodiaToast('Ajout refusé : ' + (err.message || 'erreur'));
+        }
       });
     });
     var tout = $('rc-tout');
     if (tout) tout.addEventListener('click', async function () {
       tout.disabled = true;
-      for (var i = 0; i < d.resultats.length; i++) {
-        if (!connus[d.resultats[i].siret]) await ajouter(d.resultats[i], d.type);
+      try {
+        for (var i = 0; i < d.resultats.length; i++) {
+          if (!connus[d.resultats[i].siret]) await ajouter(d.resultats[i], d.type);
+        }
+        await charger();
+        if (window.melodiaToast) window.melodiaToast(d.resultats.length + ' agences ajoutées à votre portefeuille.');
+        go('prospects');
+      } catch (err) {
+        if (window.melodiaToast) window.melodiaToast('L’ajout groupé s’est arrêté : ' + (err.message || 'erreur'));
+      } finally {
+        tout.disabled = false;
       }
-      await charger();
-      if (window.melodiaToast) window.melodiaToast(d.resultats.length + ' agences ajoutées à votre portefeuille.');
-      go('prospects');
     });
     var pr = $('rc-prev'), nx = $('rc-next');
     if (pr) pr.addEventListener('click', function () { window.__rcLancer(d.page - 1); });
@@ -545,6 +609,40 @@
   }
 
   /* ═══ Import d'une liste collée ═══ */
+  /* CSV : guillemets, virgules dans un champ, point-virgule, tabulation, BOM. */
+  function decouperCsv(texte) {
+    var sample = texte.split(/\r?\n/).slice(0, 5).join('\n');
+    var sep = [';', '\t', ','].map(function (s) {
+      var n = 0, q = false;
+      for (var i = 0; i < sample.length; i++) {
+        var c = sample[i];
+        if (c === '"') { if (q && sample[i + 1] === '"') { i++; continue; } q = !q; }
+        else if (!q && c === s) n++;
+      }
+      return { s: s, n: n };
+    }).sort(function (a, b) { return b.n - a.n; })[0].s;
+    var lignes = [], ligne = [], champ = '', q = false;
+    for (var i = 0; i < texte.length; i++) {
+      var c = texte[i];
+      if (q) {
+        if (c === '"') {
+          if (texte[i + 1] === '"') { champ += '"'; i++; }
+          else q = false;
+        } else champ += c;
+      } else if (c === '"') q = true;
+      else if (c === sep) { ligne.push(champ.trim()); champ = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && texte[i + 1] === '\n') i++;
+        ligne.push(champ.trim()); champ = '';
+        if (ligne.some(function (x) { return x; })) lignes.push(ligne);
+        ligne = [];
+      } else champ += c;
+    }
+    ligne.push(champ.trim());
+    if (ligne.some(function (x) { return x; })) lignes.push(ligne);
+    return lignes;
+  }
+
   var ALIAS = {
     nom: 'nom', raison: 'nom', societe: 'nom', entreprise: 'nom', agence: 'nom',
     email: 'email', mail: 'email', courriel: 'email', 'e-mail': 'email',
@@ -564,15 +662,11 @@
     var brut = $('rc-csv').value.trim();
     if (!brut) { if (window.melodiaToast) window.melodiaToast('Collez d\'abord une liste.'); return; }
 
-    var lignes = brut.split(/\r?\n/).filter(function (l) { return l.trim(); });
+    if (brut.charCodeAt(0) === 0xFEFF) brut = brut.slice(1);
+    var lignes = decouperCsv(brut);
     if (lignes.length < 2) { if (window.melodiaToast) window.melodiaToast('Il faut au moins une ligne d\'intitulés et une ligne de données.'); return; }
 
-    /* Le séparateur est celui qui revient le plus dans la ligne d'intitulés */
-    var sep = [';', '\t', ','].map(function (s) {
-      return { s: s, n: lignes[0].split(s).length };
-    }).sort(function (a, b) { return b.n - a.n; })[0].s;
-
-    var cols = lignes[0].split(sep).map(function (c) { return ALIAS[normCle(c)] || null; });
+    var cols = lignes[0].map(function (c) { return ALIAS[normCle(c)] || null; });
     if (cols.indexOf('nom') === -1) {
       if (window.melodiaToast) window.melodiaToast('Aucune colonne « nom » reconnue dans les intitulés.');
       return;
@@ -583,7 +677,7 @@
     var ajouts = 0, majs = 0;
 
     for (var i = 1; i < lignes.length; i++) {
-      var cases = lignes[i].split(sep);
+      var cases = lignes[i];
       var f = {};
       cols.forEach(function (c, j) {
         if (c && cases[j] != null) f[c] = String(cases[j]).trim().replace(/^"|"$/g, '');
@@ -635,7 +729,7 @@
         '<div class="panel-head"><div><div class="panel-title">Mes <em>prospects</em></div>' +
           '<div class="panel-sub">' + liste.length + ' fiche' + (liste.length > 1 ? 's' : '') +
           (filtreStatut || filtreOwner ? ' · filtre actif' : '') + '</div></div>' +
-          '<button class="btn btn-outline btn-sm" onclick="go(\'recherche\')">Ajouter des agences</button></div>' +
+          '<button type="button" class="btn btn-outline btn-sm" data-act="go" data-arg="recherche">Ajouter des agences</button></div>' +
         '<div class="own-tabs" style="margin-bottom:1rem;">' +
           '<button class="own-tab' + (filtreStatut === '' ? ' active' : '') + '" data-filtre="">Toutes (' + PROSPECTS.length + ')</button>' +
           window.MelodiaProspects.STATUTS.map(function (s) {
@@ -649,9 +743,12 @@
           Object.keys(owners).map(function (k) {
             return '<option value="' + esc(k) + '"' + (filtreOwner === k ? ' selected' : '') + '>' + esc(owners[k]) + '</option>';
           }).join('') + '</select></div>' : '') +
-        barreSelection(liste) +
+        (window.__prospectsErreur ? '<p class="form-msg err" style="display:block;">' + esc(window.__prospectsErreur) + '</p>' : '') +
+        (PROSPECTS.length ? barreSelection(liste) : '') +
         (liste.length ? liste.map(fiche).join('') :
-          '<p style="color:var(--ash);font-size:.9rem;">Aucune fiche dans ce filtre.</p>') +
+          '<p style="color:var(--ash);font-size:.9rem;">' +
+            (PROSPECTS.length ? 'Aucune fiche dans ce filtre.' : 'Aucune fiche pour l’instant. Ajoutez une agence depuis Rechercher, ou importez une liste.') +
+          '</p>') +
       '</div>';
   }
 
@@ -692,7 +789,8 @@
       p.dernier_contact = new Date().toISOString();
       if (m.etape && ordre.indexOf(p.statut) < ordre.indexOf(m.etape)) p.statut = m.etape;
       p.relance_le = dans(m.nom === 'Relance' ? 14 : 7);
-      try { await window.MelodiaProspects.enregistrer(p); } catch (e) {}
+      try { await window.MelodiaProspects.enregistrer(p); }
+      catch (e) { if (window.melodiaToast) window.melodiaToast('Une fiche n’a pas été mise à jour : ' + (e.message || 'erreur')); }
     }
     SELECTION = {};
     await charger();
@@ -744,7 +842,8 @@
         '</div>' +
         '<div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">' +
           '<span class="pill" style="color:' + s.color + ';border-color:' + s.color + '55;">' + s.label + '</span>' +
-          '<button class="own-mini" data-ouvrir="' + esc(p.siret) + '" title="Ouvrir la fiche">✎</button>' +
+          '<button class="own-mini" data-ouvrir="' + esc(p.siret) + '" title="Modifier ici">✎</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-fiche-complete="' + esc(p.siret) + '">Fiche agence</button>' +
         '</div>' +
       '</div>' +
 
@@ -786,7 +885,7 @@
           '<textarea class="field-area" data-champ="notes" data-siret="' + esc(p.siret) + '" style="min-height:80px;" placeholder="Leurs mots à eux, pas un résumé…">' + esc(p.notes || '') + '</textarea></div>' +
 
         '<div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:.9rem;">' +
-          '<button class="btn btn-outline btn-sm" data-appel="' + esc(p.siret) + '">Journaliser un appel</button>' +
+          '<button class="btn btn-outline btn-sm" data-appel="' + esc(p.siret) + '">' + (window.MelodiaJulieAppel ? 'Mode appel' : 'Journaliser un appel') + '</button>' +
           (p.tel ? '<a class="btn btn-ghost btn-sm" href="tel:' + esc(String(p.tel).replace(/\s/g, '')) + '">Appeler ↗</a>' : '') +
           '<button class="own-mini' + (p.oppose ? ' danger' : '') + '" data-stop="' + esc(p.siret) + '" title="Opposition — ne plus jamais contacter">' +
             (p.oppose ? 'Opposition levée ?' : 'A répondu STOP') + '</button>' +
@@ -799,15 +898,22 @@
           :
           '<div style="border-top:1px solid var(--line-soft);padding-top:1rem;">' +
             '<div class="field-label" style="margin-bottom:.6rem;">Écrire à cette agence</div>' +
-            '<div style="display:flex;gap:.5rem;flex-wrap:wrap;">' +
-              (function () {
-                var jeu = modelesDe(p);
-                var premier = Object.keys(jeu)[0];
-                return Object.keys(jeu).map(function (m) {
-                  return '<button class="btn btn-' + (m === premier ? 'gold' : 'outline') + ' btn-sm" data-mail="' + m + '" data-siret="' + esc(p.siret) + '">' +
-                    esc(jeu[m].nom) + '</button>';
-                }).join('');
-              })() +
+            (function () {
+              var seq = window.MelodiaMails && window.MelodiaMails.prochaineSequence(p);
+              var seqHtml = seq ? '<p style="font-size:.88rem;color:var(--bone);margin:0 0 .7rem;">Prochain : Séquence ' + seq.num +
+                ' — le ' + joli(seq.le) + ' · <button type="button" class="btn btn-ghost btn-sm" data-pret-mail="' + esc(p.siret) + '" data-pret-modele="' + esc(seq.id) + '">Préparer</button></p>' : '';
+              return seqHtml +
+                '<div style="display:flex;gap:.5rem;flex-wrap:wrap;">' +
+                '<button class="btn btn-gold btn-sm" type="button" data-pret-mail="' + esc(p.siret) + '">Mail prêt à envoyer</button>';
+            })() +
+            (function () {
+              var jeu = modelesDe(p);
+              var premier = Object.keys(jeu)[0];
+              return Object.keys(jeu).map(function (m) {
+                return '<button class="btn btn-' + (m === premier ? 'outline' : 'ghost') + ' btn-sm" data-mail="' + m + '" data-siret="' + esc(p.siret) + '">' +
+                  esc(jeu[m].nom) + '</button>';
+              }).join('');
+            })() +
             '</div>' +
           '</div>') +
 
@@ -815,7 +921,7 @@
           '<div style="border-top:1px solid var(--line-soft);margin-top:1rem;padding-top:1rem;">' +
             '<div class="field-label" style="margin-bottom:.6rem;">Historique</div>' +
             '<div style="font-size:.83rem;color:var(--ash);line-height:1.8;">' +
-              p.journal.slice(0, 8).map(function (j) {
+              p.journal.slice().sort(function (a, b) { return String(b.le || '').localeCompare(String(a.le || '')); }).slice(0, 8).map(function (j) {
                 return '<div style="display:flex;gap:.7rem;">' +
                   '<span style="color:var(--dust);white-space:nowrap;font-family:var(--ff-m);font-size:.68rem;">' + joli(j.le) + '</span>' +
                   '<span><b style="color:var(--bone);">' + esc(j.quoi) + '</b>' +
@@ -869,7 +975,28 @@
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-champ][data-siret]'), function (el) {
       var ev = (el.tagName === 'SELECT' || el.type === 'date') ? 'change' : 'input';
-      el.addEventListener(ev, function () { majFiche(el.dataset.siret, el.dataset.champ, el.value); });
+      el.addEventListener(ev, function () {
+        /* Changer de statut demande la suite (« Et ensuite ? ») : aucune fiche ouverte sans prochaine action. */
+        if (el.dataset.champ === 'statut' && window.MelodiaJulieActions) {
+          var p0 = trouver(el.dataset.siret);
+          var avant = p0 ? p0.statut : '';
+          window.MelodiaJulieActions.changerStatut(el.dataset.siret, el.value, p0 && p0.owner).then(function (ok) {
+            if (!ok) { el.value = avant; return; }
+            return charger().then(function () { ouvrirApres = el.dataset.siret; go(vueCourante); });
+          }).catch(function (err) {
+            el.value = avant;
+            if (window.melodiaToast) window.melodiaToast('Statut non enregistré : ' + (err.message || 'erreur'));
+          });
+          return;
+        }
+        majFiche(el.dataset.siret, el.dataset.champ, el.value);
+      });
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-fiche-complete]'), function (b) {
+      b.addEventListener('click', function () {
+        if (window.MelodiaJulieActions) window.MelodiaJulieActions.ouvrirFiche(b.dataset.ficheComplete);
+      });
     });
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-report]'), function (b) {
@@ -878,7 +1005,9 @@
         if (!p) return;
         p.relance_le = dans(Number(b.dataset.report));
         window.MelodiaProspects.enregistrer(p).then(function () {
-          charger().then(function () { ouvrirApres = p.siret; go(vueCourante); });
+          return charger();
+        }).then(function () { ouvrirApres = p.siret; go(vueCourante); }).catch(function (err) {
+          if (window.melodiaToast) window.melodiaToast('Report refusé : ' + (err.message || 'erreur'));
         });
       });
     });
@@ -902,9 +1031,13 @@
           p.oppose = false;
           noter(p, 'Opposition levée', 'À la demande de l\'agence');
         }
-        await window.MelodiaProspects.enregistrer(p);
-        await charger();
-        go(vueCourante);
+        try {
+          await window.MelodiaProspects.enregistrer(p);
+          await charger();
+          go(vueCourante);
+        } catch (err) {
+          if (window.melodiaToast) window.melodiaToast('Opposition non enregistrée : ' + (err.message || 'erreur'));
+        }
       });
     });
 
@@ -916,9 +1049,13 @@
       b.addEventListener('click', async function () {
         var p = trouver(b.dataset.suppr);
         if (!confirm('Retirer « ' + (p ? p.nom : '') + ' » de votre portefeuille ?')) return;
-        await window.MelodiaProspects.supprimer(b.dataset.suppr);
-        await charger();
-        go(vueCourante);
+        try {
+          await window.MelodiaProspects.supprimer(b.dataset.suppr);
+          await charger();
+          go(vueCourante);
+        } catch (err) {
+          if (window.melodiaToast) window.melodiaToast('Retrait refusé : ' + (err.message || 'erreur'));
+        }
       });
     });
 
@@ -942,7 +1079,9 @@
     minuteur = setTimeout(function () {
       if (champ === 'statut' && avant !== valeur) noter(p, 'Statut : ' + (ST[valeur] || {}).label, '');
       window.MelodiaProspects.enregistrer(p).then(function () {
-        if (champ === 'statut') { charger().then(function () { ouvrirApres = siret; go(vueCourante); }); }
+        if (champ === 'statut') { return charger().then(function () { ouvrirApres = siret; go(vueCourante); }); }
+      }).catch(function (err) {
+        if (window.melodiaToast) window.melodiaToast('Enregistrement refusé : ' + (err.message || 'erreur'));
       });
     }, 400);
   }
@@ -950,13 +1089,17 @@
   function journaliserAppel(siret) {
     var p = trouver(siret);
     if (!p) return;
+    /* Le mode appel (script, objections, issue en un geste) remplace la fenêtre de saisie. */
+    if (window.MelodiaJulieAppel) { window.MelodiaJulieAppel.ouvrir(siret, p.owner); return; }
     var quoi = prompt('Ce qui s\'est dit pendant l\'appel :\n(leurs mots à eux, pas un résumé)');
     if (quoi === null) return;
     noter(p, 'Appel', quoi.slice(0, 400));
     if (quoi.trim()) p.notes = (p.notes ? p.notes + '\n' : '') + joli(Date.now()) + ' — ' + quoi.trim();
     if (!p.relance_le || p.relance_le <= aujourdhui()) p.relance_le = dans(7);
     window.MelodiaProspects.enregistrer(p).then(function () {
-      charger().then(function () { ouvrirApres = siret; go(vueCourante); });
+      return charger();
+    }).then(function () { ouvrirApres = siret; go(vueCourante); }).catch(function (err) {
+      if (window.melodiaToast) window.melodiaToast('L’appel n’a pas été noté : ' + (err.message || 'erreur'));
     });
   }
 
@@ -1060,10 +1203,15 @@
       $('cp-test').addEventListener('click', async function () {
         var b = this; b.disabled = true;
         var c = charge();
-        var r = await C.appeler({ mode: 'test', envois: [c], lienTexte: c.lienTexte, lienUrl: c.lienUrl, signature: C.signature() });
+        var r = await C.appeler({ mode: 'test', modele: m.nom, envois: [c], lienTexte: c.lienTexte, lienUrl: c.lienUrl, signature: C.signature() });
         b.disabled = false;
-        $('cp-etat').textContent = r.ok ? 'Test envoyé dans votre boîte.'
+        $('cp-etat').textContent = r.ok ? 'Test envoyé dans votre boîte' + (r.d.quota ? ' (' + (r.d.quota.utilise || 0) + ' aujourd’hui).' : '.')
           : (r.d.code === 'NOT_CONFIGURED' ? 'Envoi direct non branché : utilisez votre messagerie.' : (r.d.error || 'Test impossible.'));
+      });
+      /* Compteur du jour, indicatif : plus de blocage applicatif. */
+      if (C.quota) C.quota().then(function (q) {
+        if (!q || !document.body.contains(fond)) return;
+        $('cp-etat').textContent = C.texteQuota(q) + '.';
       });
     } else {
       $('cp-test').hidden = true;
@@ -1080,15 +1228,19 @@
            un collaborateur authentifié, et signe de sa carte de visite. */
         var c = charge();
         var rep = window.MelodiaCampagne
-          ? await window.MelodiaCampagne.appeler({ mode: 'envoi', envois: [c], lienTexte: c.lienTexte, lienUrl: c.lienUrl, signature: window.MelodiaCampagne.signature() })
+          ? await window.MelodiaCampagne.appeler({ mode: 'envoi', modele: m.nom, envois: [c], lienTexte: c.lienTexte, lienUrl: c.lienUrl, signature: window.MelodiaCampagne.signature() })
           : { ok: false, d: { error: 'Module d\'envoi absent.' } };
         var r = { ok: rep.ok };
         var d = rep.d || {};
 
+        if (r.ok && !(d.envoyes && d.envoyes.length) && d.refuses && d.refuses.length) {
+          throw new Error(d.refuses[0].motif || 'Non envoyé.');
+        }
         if (r.ok) {
           envoiDirect = true;
           apresEnvoi(p, m, 'Courriel envoyé', 'Modèle « ' + m.nom + ' »');
-          if (window.melodiaToast) window.melodiaToast('Courriel envoyé à ' + p.email + '.');
+          if (window.melodiaToast) window.melodiaToast('Courriel envoyé à ' + p.email + '.' +
+            (d.quota ? ' ' + (d.quota.utilise || 0) + ' envoyé' + ((d.quota.utilise || 0) > 1 ? 's' : '') + ' aujourd’hui.' : ''));
           fermer();
           return;
         }
@@ -1099,6 +1251,9 @@
           envoiDirect = false;
           await versMessagerie();
           return;
+        }
+        if (d.code === 'QUOTA' || (d.refuses && d.refuses[0] && d.refuses[0].code)) {
+          throw new Error((d.refuses && d.refuses[0] && d.refuses[0].motif) || d.error);
         }
         throw new Error(d.motif || d.error || 'Envoi impossible');
       } catch (e) {
@@ -1215,13 +1370,13 @@
     var h = '<div class="panel mod-atelier">' +
       '<div class="panel-head"><div>' +
         '<div class="panel-title">Un message <em>prêt à partir</em></div>' +
-        '<div class="panel-sub">' + (p._exemple ? 'Agence d\'exemple' : esc(p.nom)) + '</div>' +
+        '<div class="panel-sub">' + (p._exemple ? 'Exemple — les jetons {agence}, {ville}, {dirigeant} seront remplacés' : esc(p.nom)) + '</div>' +
       '</div></div>' +
 
       '<div class="mod-choix">' +
         '<div class="field"><label class="field-label">Pour quelle agence</label>' +
           '<select class="field-select" id="mod-fiche">' +
-            '<option value="">— Agence d\'exemple —</option>' +
+            '<option value="">— Exemple (jeton {agence}) —</option>' +
             ouvrables.map(function (x) {
               return '<option value="' + esc(x.id) + '"' + (String(x.id) === etatMod.fiche ? ' selected' : '') + '>' +
                 esc(x.nom) + (x.ville ? ' · ' + esc(x.ville) : '') + '</option>';
@@ -1421,14 +1576,14 @@
           'le script d\'appel, les douze objections, les lieux de culte et les modèles de courriel. ' +
           'À imprimer et à garder près du téléphone.</p>' +
         '<div class="doc-lot">' +
-          '<a class="doc-carte doc-phare" href="/documents/melodia-manuel-de-vente.pdf" download>' +
+          '<a class="doc-carte doc-phare" href="/api/document?fichier=manuel" data-doc="manuel" data-nom="melodia-manuel-de-vente.pdf">' +
             '<span class="doc-genre">PDF · 18 pages · interne</span>' +
             '<span class="doc-nom">Manuel de vente</span>' +
             '<span class="doc-dit">Il contient les tarifs, les marges et les méthodes : ' +
               'il ne se remet pas à une agence.</span>' +
             '<span class="doc-act">Télécharger</span>' +
           '</a>' +
-          '<a class="doc-carte" href="/documents/melodia-plan-linkedin.pdf" download>' +
+          '<a class="doc-carte" href="/api/document?fichier=linkedin" data-doc="linkedin" data-nom="melodia-plan-linkedin.pdf">' +
             '<span class="doc-genre">PDF · 19 pages · interne</span>' +
             '<span class="doc-nom">Plan LinkedIn</span>' +
             '<span class="doc-dit">Se faire connaître des dirigeants avant de les appeler : ' +
@@ -1436,7 +1591,7 @@
               'et ce qu\'il ne faut jamais faire sur ce réseau.</span>' +
             '<span class="doc-act">Télécharger</span>' +
           '</a>' +
-          '<a class="doc-carte" href="/documents/melodia-plan-reseaux-sociaux.pdf" download>' +
+          '<a class="doc-carte" href="/api/document?fichier=reseaux" data-doc="reseaux" data-nom="melodia-plan-reseaux-sociaux.pdf">' +
             '<span class="doc-genre">PDF · 19 pages · interne</span>' +
             '<span class="doc-nom">Plan réseaux sociaux</span>' +
             '<span class="doc-dit">Instagram, Facebook et TikTok : la stratégie, six formats, ' +
@@ -1630,6 +1785,38 @@
 
   function brancherTraditions() { brancherPlaybook(); }
 
+  async function telechargerDoc(fichier, nom) {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem('melodia_session') || 'null'); } catch (e) { s = null; }
+    var jeton = s && s.access_token;
+    if (!jeton) {
+      if (window.melodiaToast) window.melodiaToast('Reconnectez-vous pour ouvrir ce document interne.');
+      return;
+    }
+    var r = await fetch('/api/document?fichier=' + encodeURIComponent(fichier), {
+      headers: { Authorization: 'Bearer ' + jeton }
+    });
+    if (!r.ok) {
+      if (window.melodiaToast) window.melodiaToast('Document refusé (' + r.status + ').');
+      return;
+    }
+    var blob = await r.blob();
+    var url = URL.createObjectURL(blob);
+    var lien = document.createElement('a');
+    lien.href = url;
+    lien.download = nom || 'document.pdf';
+    document.body.appendChild(lien);
+    lien.click();
+    lien.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+  document.addEventListener('click', function (ev) {
+    var a = ev.target.closest && ev.target.closest('[data-doc]');
+    if (!a) return;
+    ev.preventDefault();
+    telechargerDoc(a.getAttribute('data-doc'), a.getAttribute('data-nom'));
+  });
+
   /* Départements, pour la saisie assistée */
   var DEPS = [['01','Ain'],['02','Aisne'],['03','Allier'],['04','Alpes-de-Haute-Provence'],['05','Hautes-Alpes'],['06','Alpes-Maritimes'],['07','Ardèche'],['08','Ardennes'],['09','Ariège'],['10','Aube'],['11','Aude'],['12','Aveyron'],['13','Bouches-du-Rhône'],['14','Calvados'],['15','Cantal'],['16','Charente'],['17','Charente-Maritime'],['18','Cher'],['19','Corrèze'],['2A','Corse-du-Sud'],['2B','Haute-Corse'],['21','Côte-d\'Or'],['22','Côtes-d\'Armor'],['23','Creuse'],['24','Dordogne'],['25','Doubs'],['26','Drôme'],['27','Eure'],['28','Eure-et-Loir'],['29','Finistère'],['30','Gard'],['31','Haute-Garonne'],['32','Gers'],['33','Gironde'],['34','Hérault'],['35','Ille-et-Vilaine'],['36','Indre'],['37','Indre-et-Loire'],['38','Isère'],['39','Jura'],['40','Landes'],['41','Loir-et-Cher'],['42','Loire'],['43','Haute-Loire'],['44','Loire-Atlantique'],['45','Loiret'],['46','Lot'],['47','Lot-et-Garonne'],['48','Lozère'],['49','Maine-et-Loire'],['50','Manche'],['51','Marne'],['52','Haute-Marne'],['53','Mayenne'],['54','Meurthe-et-Moselle'],['55','Meuse'],['56','Morbihan'],['57','Moselle'],['58','Nièvre'],['59','Nord'],['60','Oise'],['61','Orne'],['62','Pas-de-Calais'],['63','Puy-de-Dôme'],['64','Pyrénées-Atlantiques'],['65','Hautes-Pyrénées'],['66','Pyrénées-Orientales'],['67','Bas-Rhin'],['68','Haut-Rhin'],['69','Rhône'],['70','Haute-Saône'],['71','Saône-et-Loire'],['72','Sarthe'],['73','Savoie'],['74','Haute-Savoie'],['75','Paris'],['76','Seine-Maritime'],['77','Seine-et-Marne'],['78','Yvelines'],['79','Deux-Sèvres'],['80','Somme'],['81','Tarn'],['82','Tarn-et-Garonne'],['83','Var'],['84','Vaucluse'],['85','Vendée'],['86','Vienne'],['87','Haute-Vienne'],['88','Vosges'],['89','Yonne'],['90','Territoire de Belfort'],['91','Essonne'],['92','Hauts-de-Seine'],['93','Seine-Saint-Denis'],['94','Val-de-Marne'],['95','Val-d\'Oise'],['971','Guadeloupe'],['972','Martinique'],['973','Guyane'],['974','La Réunion'],['976','Mayotte']];
 
@@ -1642,6 +1829,7 @@
   });
 
   (async function () {
+    try {
     var sigBarre = window.MelodiaSignature ? window.MelodiaSignature.pour(U) : {};
     if (sigBarre.photo) {
       $('u-initial').classList.add('has-photo');
@@ -1653,6 +1841,7 @@
     $('u-role').textContent = EST_MAITRE ? 'Fondateur · vue totale' : (sigBarre.role || 'Collaborateur');
     var m = $('mode-badge');
     if (m) m.textContent = EST_MAITRE ? 'Vue fondateur' : 'Collaborateur';
+    if (window.MelodiaLot) window.MelodiaLot.attacher({ prospects: function () { return PROSPECTS; } });
     if (window.MelodiaEspace) {
       window.MelodiaEspace.attacher({
         prospects: function () { return PROSPECTS; },
@@ -1660,12 +1849,21 @@
       });
     }
     await charger();
-    var demarrage = (location.hash || '').replace(/^#/, '');
-    go(VUES[demarrage] ? demarrage : 'accueil');
+    var demarrage = vueHash();
+    /* Une vue inscrite après le démarrage (script chargé plus tard) relit ce hash d'origine. */
+    window.MelodiaConsole.hashDemarrage = demarrage;
+    go(VUES[demarrage] ? demarrage : (VUES.journee ? 'journee' : 'accueil'));
+    window.MelodiaConsole.demarree = true;
     /* Le compteur de messages non lus doit vivre dès l'ouverture :
        sans cela, on ne sait qu'on a du courrier qu'en cliquant dessus. */
     if (window.MelodiaIntranet && window.MelodiaIntranet.majBadgeMessages) {
       window.MelodiaIntranet.majBadgeMessages();
+    }
+    } catch (e) {
+      var vue = document.getElementById('view');
+      var msg = (e && e.message) || 'La console n’a pas pu s’ouvrir.';
+      if (vue) vue.innerHTML = '<p class="form-msg err" style="display:block;">' + msg + ' Rechargez la page. Si cela continue, déconnectez-vous et reconnectez-vous.</p>';
+      if (window.melodiaToast) window.melodiaToast(msg);
     }
   })();
 })();

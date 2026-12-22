@@ -135,8 +135,39 @@
 }
 
 /* ─── Mails ─── */
-.col-mails { display: grid; gap: 1rem; }
-.col-filtres { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.7rem; }
+  .col-mails { display: grid; gap: 1rem; }
+  .col-pret-entete { margin-bottom: 1rem; }
+  .col-pret-objectif { font-family: var(--ff-m); font-size: 0.88rem; color: var(--bone); margin: 0 0 0.5rem; }
+  .col-pret-obj-l { margin-left: 0.5rem; font-weight: 400; }
+  .col-pret-obj-i { width: 3.2rem; display: inline-block; padding: 0.2rem 0.4rem; margin-left: 0.35rem; }
+  .col-pret-layout { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-bottom: 0.8rem; }
+  .col-opt { font-size: 0.82rem; color: var(--dust); font-weight: 400; }
+  .col-pret-hist { margin-top: 1.2rem; border-top: 1px solid var(--line-soft); padding-top: 0.8rem; }
+  .col-pret-hist ul { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
+
+  .col-kanban {
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr);
+    gap: 0.6rem; overflow-x: auto; padding-bottom: 0.5rem; margin-top: 0.8rem;
+  }
+  .col-kanban-col { min-width: 0; border: 1px solid var(--line-soft); background: var(--ink-2); }
+  .col-kanban-t {
+    margin: 0; padding: 0.55rem 0.65rem; font-family: var(--ff-m); font-size: 0.78rem;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper);
+    display: flex; justify-content: space-between; gap: 0.5rem;
+  }
+  .col-kanban-zone { min-height: 120px; padding: 0.45rem; display: grid; gap: 0.45rem; }
+  .col-kanban-carte {
+    padding: 0.65rem 0.7rem; background: var(--surface); border: 1px solid var(--line-soft);
+    cursor: grab; font-size: 0.88rem; color: var(--paper);
+  }
+  .col-kanban-carte strong { display: block; font-weight: 400; font-family: var(--ff-d); font-size: 1.05rem; }
+  .col-kanban-carte span { display: block; color: var(--bone); font-size: 0.82rem; }
+  .col-kanban-carte em { display: block; font-style: normal; font-size: 0.78rem; color: var(--or-patina); margin-top: 0.25rem; }
+  .col-kanban-carte em.est-retard, .col-kanban-carte.est-retard { border-color: rgba(248, 113, 113, 0.45); }
+  .col-kanban-carte.est-retard em.est-retard { color: var(--red); }
+  .col-kanban-sel { margin-top: 0.45rem; font-size: 0.78rem; padding: 0.25rem; }
+
+  .col-filtres { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.7rem; }
 .col-filtre, .col-lien-btn {
   min-height: 44px; padding: 0.4rem 0.75rem; cursor: pointer;
   background: transparent; color: var(--bone); border: 1px solid var(--line);
@@ -155,6 +186,20 @@
 .col-champs { display: grid; gap: 0.75rem; }
 .col-case { display: flex; gap: 0.6rem; align-items: flex-start; color: var(--bone); font-size: 0.92rem; line-height: 1.45; }
 .col-case input { margin-top: 0.25rem; width: 1.1rem; height: 1.1rem; accent-color: var(--or); }
+.col-brochures { display: grid; gap: 0.4rem; margin: 0.15rem 0 0.65rem; }
+.col-brochures .field-label { margin-bottom: 0.1rem; }
+.col-brochure-hint { margin: 0.1rem 0 0; }
+.col-pieces {
+  margin: 0.65rem 0 0;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line-soft);
+  background: var(--surface);
+  color: var(--bone);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.col-pieces strong { color: var(--paper); font-weight: 500; }
+.col-pieces ul { margin: 0.3rem 0 0; padding: 0 0 0 1.15rem; }
 .col-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0.4rem; }
 .col-actions .btn { min-height: 44px; }
 .col-apercu {
@@ -237,6 +282,7 @@
   .col-lien-ligne .field-input { flex: 1; min-width: 16rem; }
   .col-badges { grid-template-columns: 1fr 1fr; }
   .col-mails { grid-template-columns: minmax(240px, 320px) 1fr; align-items: start; }
+  .col-pret.col-mails { grid-template-columns: minmax(220px, 280px) 1fr; }
   .col-modeles { max-height: 70vh; overflow: auto; }
   .col-pipes { grid-template-columns: repeat(4, 1fr); }
   .col-sim { grid-template-columns: 1fr 1fr; }
@@ -252,3 +298,71 @@
 @media (prefers-reduced-motion: reduce) {
   .col-tuile, .col-kit-a, .col-modele { transition: none; }
 }
+
+/* ─── Aperçu ordinateur / mobile, lot, suivi ─── */
+.col-apercu-barre { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.8rem 0 0.5rem; }
+.col-apercu-cadre { margin-top: 0.2rem; }
+.col-apercu-cadre.est-mobile {
+  max-width: 390px; margin-left: auto; margin-right: auto;
+}
+.col-apercu-cadre.est-mobile .col-apercu { min-height: 640px; }
+.col-lot {
+  margin-top: 1.4rem; padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--line-soft); background: var(--surface);
+}
+.col-lot summary {
+  cursor: pointer; font-family: var(--ff-d); font-size: 1.25rem; color: var(--paper);
+  min-height: 44px; display: flex; align-items: center;
+}
+.col-lot-liste { min-height: 7rem; font-family: inherit; resize: vertical; }
+.col-lot-apercu { margin: 0.5rem 0 0.8rem; font-size: 0.88rem; color: var(--bone); display: grid; gap: 0.25rem; }
+.col-suivi { margin-top: 1.6rem; }
+.col-suivi-t {
+  font-family: var(--ff-d); font-weight: 300; font-size: 1.5rem; margin: 0 0 0.4rem; color: var(--paper);
+}
+.col-suivi-table-wrap { overflow-x: auto; margin-top: 0.6rem; }
+.col-suivi-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; color: var(--paper); }
+.col-suivi-table th, .col-suivi-table td {
+  text-align: left; padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--line-soft); vertical-align: top;
+}
+.col-suivi-table th {
+  font-family: var(--ff-m); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dust);
+}
+.col-statut { white-space: nowrap; }
+.col-statut-envoye { color: var(--bone); }
+.col-statut-delivre { color: var(--or-patina); }
+.col-statut-ouvert, .col-statut-clique { color: var(--or-bright, var(--or)); }
+.col-statut-rejete, .col-statut-plainte { color: var(--red, #e07a7a); }
+
+/* ─── « Déjà envoyé » : l'état se lit d'un coup d'œil, l'envoi est bloqué ─── */
+.col-deja {
+  margin: .6rem 0; padding: .7rem .9rem;
+  border: 1px solid rgba(201,168,76,.45); border-left-width: 3px;
+  background: rgba(201,168,76,.08); color: #f4f1ea;
+  font-size: .9rem; line-height: 1.5; border-radius: 4px;
+}
+.col-deja[hidden] { display: none; }
+[data-deja="1"], [data-deja="1"]:hover { opacity: .45; cursor: not-allowed; }
+.col-kit-apercu { display: inline-block; margin: .25rem 0 0 1rem; font-size: .85rem; color: var(--or, #c9a84c); text-underline-offset: 3px; }
+.col-kit-apercu:focus-visible { outline: 2px solid var(--or, #c9a84c); outline-offset: 3px; }
+
+/* ─── Envoi groupé ─── */
+.lot { min-width: 0; }
+.lot-bloc { margin: 1.2rem 0; padding: 1rem 1.1rem; border: 1px solid var(--line-soft); background: rgba(255,255,255,0.02); }
+.lot-t { font-family: var(--ff-m); font-size: 0.85rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--or-patina); margin: 0 0 0.8rem; }
+.lot-filtres { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.6rem; margin-bottom: 0.7rem; }
+.lot-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.6rem 0; }
+.lot-table-wrap { max-height: 22rem; overflow: auto; border: 1px solid var(--line-soft); }
+.lot-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.lot-table th, .lot-table td { padding: 0.45rem 0.6rem; text-align: left; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+.lot-table th { position: sticky; top: 0; background: var(--ink, #14120e); color: var(--bone); font-weight: 600; }
+.lot-table tr.est-on { background: rgba(201,168,76,0.08); }
+.lot-nav { display: flex; align-items: center; gap: 0.8rem; margin: 0.6rem 0; }
+.lot-champs, .lot-sujet { font-size: 0.9rem; color: var(--bone); margin: 0.3rem 0; }
+.lot-barre { height: 0.7rem; border: 1px solid var(--line); background: rgba(255,255,255,0.04); margin: 0.4rem 0 0.7rem; overflow: hidden; }
+.lot-barre span { display: block; height: 100%; background: linear-gradient(90deg, var(--or-patina), #e3c977); transition: width 0.3s ease; }
+.lot-bilan { margin: 0.4rem 0; }
+.lot-st-envoye td:nth-child(2) { color: #4ade80; }
+.lot-st-erreur td:nth-child(2), .lot-st-desabonne td:nth-child(2) { color: #f87171; }
+.lot-st-deja td:nth-child(2), .lot-st-reporte td:nth-child(2) { color: #fbbf24; }
+.lot-import summary { cursor: pointer; }

@@ -50,6 +50,7 @@ module.exports = {
   title: 'Qui sommes-nous — la maison Melodia Funèbre',
   desc: "La maison Melodia Funèbre : ce qu'aucun outil ne fait à notre place, et cinq façons de vérifier qu'il y a quelqu'un au bout du téléphone.",
   jsonld: [P.jsonldFil('Qui sommes-nous', '/qui-sommes-nous')],
+  scripts: ['assets/js/vendor/motion-mini-14.12.min.js', 'assets/js/recueil.js'],
   body: `
   <section class="page-head">
     <div class="wrap">
@@ -76,6 +77,7 @@ module.exports = {
       <div class="reveal">
         <div class="eyebrow">Ce qu’aucun outil ne fait</div>
         <h2 class="h-xl" style="margin-top:.8rem;">La machine ne décroche pas<br><em>le téléphone.</em></h2>
+        <span class="filet-or" data-filet aria-hidden="true"></span>
         <p class="lead" style="margin-top:1.4rem;">
           Nous n’allons pas vous raconter que tout se fait à la plume et à la guitare :
           la composition s’appuie sur des outils de création musicale assistée, et nous
@@ -111,6 +113,7 @@ ${HUMAIN.map(([t, p], i) => `        <div class="carte reveal reveal-d${(i % 3) 
       <div class="center reveal" style="margin-bottom:2.6rem;">
         <div class="eyebrow">La production</div>
         <h2 class="h-xl">Ceux qui règlent<br><em>le son.</em></h2>
+        <span class="filet-or" data-filet="centre" aria-hidden="true"></span>
         <p class="lead" style="margin:1.6rem auto 0;max-width:52rem;">
           Entre l’entretien de cinq minutes et le fichier que reçoit la famille, il y a
           des gens devant des écrans : ceux qui écrivent les paroles, ceux qui composent
@@ -130,7 +133,7 @@ ${HUMAIN.map(([t, p], i) => `        <div class="carte reveal reveal-d${(i % 3) 
            et le WebM passe en premier. -->
       <figure class="equipe equipe-nue reveal">
         <video class="atelier-film" data-ambiance muted loop playsinline preload="none"
-               poster="assets/img/campagne/atelier.jpg"
+               poster="assets/img/campagne/atelier-poster.webp"
                width="1264" height="720"
                aria-label="L’atelier de Melodia Funèbre : la caméra traverse la salle où plusieurs personnes travaillent devant des stations audio, puis s’arrête sur deux d’entre elles penchées sur un même écran.">
           <source src="assets/img/campagne/atelier.webm" type="video/webm">
@@ -142,7 +145,7 @@ ${HUMAIN.map(([t, p], i) => `        <div class="carte reveal reveal-d${(i % 3) 
       <div class="atelier-duo" style="margin-top:1.8rem;">
         <figure class="equipe equipe-nue reveal">
           <img src="assets/img/maison/atelier-clavier-1264.webp"
-               srcset="assets/img/maison/atelier-clavier-640.webp 640w, assets/img/maison/atelier-clavier-1264.webp 1264w"
+               srcset="assets/img/maison/atelier-clavier-640.webp 640w, assets/img/maison/atelier-clavier-900.webp 900w, assets/img/maison/atelier-clavier-1264.webp 1264w"
                sizes="(max-width: 860px) 92vw, 520px"
                width="1264" height="720" loading="lazy" decoding="async"
                alt="Un compositeur de la maison, tourné vers un collègue, devant deux claviers maîtres et une console de mixage.">
@@ -150,7 +153,7 @@ ${HUMAIN.map(([t, p], i) => `        <div class="carte reveal reveal-d${(i % 3) 
         </figure>
         <figure class="equipe equipe-nue reveal reveal-d1">
           <img src="assets/img/maison/atelier-ecoute-1264.webp"
-               srcset="assets/img/maison/atelier-ecoute-640.webp 640w, assets/img/maison/atelier-ecoute-1264.webp 1264w"
+               srcset="assets/img/maison/atelier-ecoute-640.webp 640w, assets/img/maison/atelier-ecoute-900.webp 900w, assets/img/maison/atelier-ecoute-1264.webp 1264w"
                sizes="(max-width: 860px) 92vw, 520px"
                width="1264" height="720" loading="lazy" decoding="async"
                alt="Plusieurs membres de la maison réunis autour d’un même écran de montage audio, en train d’écouter ensemble.">
@@ -185,7 +188,7 @@ ${HUMAIN.map(([t, p], i) => `        <div class="carte reveal reveal-d${(i % 3) 
       <div class="fondateur-bloc">
         <figure class="fondateur-portrait reveal">
           <img src="assets/img/ventures/maxime-bureau-960.webp"
-               srcset="assets/img/ventures/maxime-bureau-480.webp 480w, assets/img/ventures/maxime-bureau-960.webp 960w"
+               srcset="assets/img/ventures/maxime-bureau-480.webp 480w, assets/img/ventures/maxime-bureau-720.webp 720w, assets/img/ventures/maxime-bureau-960.webp 960w"
                sizes="(max-width: 860px) 88vw, 380px"
                width="960" height="1060" loading="lazy" decoding="async"
                alt="Maxime Charavet à son bureau, devant le logo mural de Melodia Funèbre et la devise « Plus qu’une entreprise, une mission de vie ».">
@@ -240,6 +243,7 @@ ${MAISONS.map((m, i) => `        <div class="maison-carte reveal reveal-d${(i % 
       <div class="reveal center">
         <div class="eyebrow">Nous rencontrer</div>
         <h2 class="h-xl">Ne nous croyez pas sur parole.<br><em>Appelez.</em></h2>
+        <span class="filet-or" data-filet="centre" aria-hidden="true"></span>
         <p class="lead" style="margin:1.4rem auto 0;max-width:60ch;">
           Une page peut écrire n’importe quoi, et une image ne prouve plus grand-chose
           à personne. Voici cinq choses que vous pouvez vérifier vous-même, maintenant,
