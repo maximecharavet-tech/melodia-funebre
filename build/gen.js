@@ -369,7 +369,7 @@ ${links}
 ${mlinks}
   <a href="/compte" class="nm-direct">Mon compte</a>
   <div class="nav-mobile-cta">
-    <a href="/professionnels#partenariat" class="btn btn-gold">Devenir partenaire</a>
+    <a href="/professionnels#partenariat" class="btn btn-gold">Partenariat</a>
     <a href="/offres" class="btn btn-outline">Commander un hommage</a>
   </div>
 </nav>`;
@@ -476,10 +476,13 @@ function footer() {
 </footer>`;
 }
 
-function stickyCta() {
-  return `<div class="sticky-cta">
+function stickyCta(fichier) {
+  /* « Commander » n'a pas de sens pour un directeur d'agence : sur sa
+     page, le geste attendu est la demande de partenariat. */
+  const pro = /^professionnels\./.test(fichier || '');
+  return `<div class="sticky-cta" role="region" aria-label="Commander ou être rappelé">
   <button type="button" class="btn btn-outline" data-rappel>${ICON.phone} Être rappelé</button>
-  <a href="/offres" class="btn btn-gold">Commander</a>
+  ${pro ? '<a href="#partenariat" class="btn btn-gold">Partenariat</a>' : '<a href="/offres" class="btn btn-gold">Commander</a>'}
 </div>`;
 }
 
@@ -612,7 +615,7 @@ ${p.body}
 </main>
 <div class="orn-portee-hote orn-portee-pied" data-orn-portee="${(p.file || 'page').replace(/\.html$/, '')}"></div>
 ${footer()}
-${p.sticky === false ? '' : stickyCta() + '\n'}${boutonPro(p.file || '')}
+${p.sticky === false ? '' : stickyCta(p.file) + '\n'}${boutonPro(p.file || '')}
 ${scripts.map(s => `<script src="${versionne(s)}"></script>`).join('\n')}
 ${p.inline || ''}
 <!-- Mesure d'audience Vercel : sans cookie, activable depuis le tableau de bord.

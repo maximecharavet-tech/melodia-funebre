@@ -174,7 +174,7 @@
     if (!actives.length) return;
     hote.innerHTML = actives.map(function (f) {
       return '<div class="faq-item">' +
-        '<button class="faq-q" type="button">' + esc(f.q) + '</button>' +
+        '<button class="faq-q" type="button">' + esc(f.q).replace(/ ([?!:;»])/g, '\u00a0$1') + '</button>' +
         '<div class="faq-a"><div class="faq-a-inner">' + esc(f.a) + '</div></div>' +
       '</div>';
     }).join('');

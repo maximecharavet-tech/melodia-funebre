@@ -35,6 +35,25 @@ function echapper(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+/* Cette route est publique : sans frein, un robot pouvait remplir la
+   boîte de la maison et vider le quota d'envoi. Compteur en mémoire de
+   l'instance — il n'arrête pas une attaque répartie, mais il arrête le
+   robot ordinaire. Une famille n'envoie jamais huit demandes en dix
+   minutes. */
+const passages = new Map();
+const FENETRE_MS = 10 * 60 * 1000;
+const PASSAGES_MAX = 8;
+export function tropDeDemandes(ip, t = Date.now()) {
+  if (!ip) return false;
+  if (passages.size > 2000) for (const [k, v] of passages) if (t > v.fin) passages.delete(k);
+  const e = passages.get(ip);
+  if (!e || t > e.fin) { passages.set(ip, { n: 1, fin: t + FENETRE_MS }); return false; }
+  e.n += 1;
+  return e.n > PASSAGES_MAX;
+}
+
+const borne = (v, n) => String(v === undefined || v === null ? '' : v).slice(0, n);
+
 export default async function handler(req, res) {
   entetesOrigine(req, res, 'POST, OPTIONS');
   res.setHeader('Cache-Control', 'no-store');
@@ -49,6 +68,12 @@ export default async function handler(req, res) {
       code: 'NOT_CONFIGURED',
       hint: 'Renseignez RESEND_API_KEY, LEAD_TO et COURRIER_FROM dans Vercel, puis redéployez.'
     });
+  }
+
+  const ip = String((req.headers && (req.headers['x-real-ip'] || req.headers['x-forwarded-for'])) || '').split(',')[0].trim();
+  if (tropDeDemandes(ip)) {
+    res.setHeader('Retry-After', '600');
+    return res.status(429).json({ error: 'Trop de demandes en peu de temps. Réessayez dans dix minutes, ou écrivez-nous.', code: 'TROP_DE_DEMANDES' });
   }
 
   const d = req.body || {};
@@ -79,7 +104,7 @@ export default async function handler(req, res) {
   const sujet = (urgent ? '[URGENT] ' : '') + TITRES[type] +
     (enTete ? ' — ' + enTete : '') +
     (ville ? ' · ' + ville : '') +
-    (d.defunt ? ' · ' + d.defunt : '');
+    (d.defunt ? ' · ' + borne(d.defunt, 80) : '');
 
   const corps =
     '<div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;">' +
@@ -96,14 +121,14 @@ export default async function handler(req, res) {
           ligne('Demande', objet) +
           ligne('Téléphone', tel) +
           ligne('Email', email) +
-          ligne('Meilleur moment', d.moment) +
-          ligne('Défunt', d.defunt) +
-          ligne('Offre', d.offre) +
-          ligne('Référence', d.ref) +
+          ligne('Meilleur moment', borne(d.moment, 120)) +
+          ligne('Défunt', borne(d.defunt, 160)) +
+          ligne('Offre', borne(d.offre, 120)) +
+          ligne('Référence', borne(d.ref, 80)) +
           ligne('Parrain', String(d.parrain || '').toLowerCase().slice(0, 40)) +
           ligne('Paiement signalé', String(d.paiement || '').slice(0, 80)) +
-          ligne('Message', d.message) +
-          ligne('Page', d.page) +
+          ligne('Message', borne(d.message, 5000)) +
+          ligne('Page', borne(d.page, 300)) +
         '</table>' +
         (tel ? '<p style="margin-top:18px;"><a href="tel:' + echapper(tel.replace(/[^+0-9]/g, '')) +
           '" style="background:#c9a84c;color:#120e04;text-decoration:none;padding:10px 18px;border-radius:4px;font-weight:600;">Rappeler ' + echapper(nom || societe || '') + '</a></p>' : '') +

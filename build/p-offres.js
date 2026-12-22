@@ -116,7 +116,7 @@ ${P.pricing('order')}
         <h2 class="h-xl">Ce que comprend<br>chaque <em>offre.</em></h2>
       </div>
 ${P.scrollHint()}
-      <div class="compare-wrap reveal">
+      <div class="compare-wrap reveal" tabindex="0" role="region" aria-label="Détail des trois offres">
         <table class="compare">
           <thead><tr><th scope="col"><span class="hors-vue">Ce qui est comparé</span></th><th scope="col">Essentiel<br>149 €</th><th scope="col" class="col-hl">Prestige<br>299 €</th><th scope="col">Mémorial<br>499 €</th></tr></thead>
           <tbody>
@@ -287,7 +287,7 @@ ${optionsBloc}
         </div>
 
         <!-- Récapitulatif -->
-        <aside class="wz-recap">
+        <div class="wz-recap" role="group" aria-label="Récapitulatif de votre commande">
           <div class="wz-recap-head">Votre hommage</div>
           <div class="wz-line"><span>Offre</span><b id="rc-offer">Prestige</b></div>
           <div class="wz-line"><span>Pour</span><b id="rc-defunt">—</b></div>
@@ -299,7 +299,7 @@ ${optionsBloc}
             <div class="trust-item" style="margin-bottom:.7rem;">${ICON.shield}<span>Aucun droit SACEM</span></div>
             <div class="trust-item">${ICON.heart}<span>Repris si ça sonne faux</span></div>
           </div>
-        </aside>
+        </div>
       </div>
     </div>
   </section>

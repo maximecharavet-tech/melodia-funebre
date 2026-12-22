@@ -257,7 +257,7 @@ ${MAISONS.map((m, i) => `        <div class="maison-carte reveal reveal-d${(i % 
         <li><b>Des œuvres qu’on peut écouter en entier.</b> Il y en a {{HOMMAGES}}, chacune avec le récit de la personne pour qui elle a été écrite. <a href="/demos">Ils sont là</a>, sans formulaire à remplir et sans adresse à donner.</li>
         <li><b>Un accompagnement écrit dans l’offre.</b> L’offre Mémorial comprend l’accompagnement du fondateur lui-même — <a href="/offres">c’est inscrit dans nos tarifs</a>, pas dans une promesse commerciale.</li>
       </ul>
-      <p class="reveal" style="margin:1.8rem auto 0;max-width:58ch;text-align:center;color:var(--ivory-dim);">
+      <p class="reveal" style="margin:1.8rem auto 0;max-width:58ch;text-align:center;color:var(--bone);">
         Et si vous préférez un visage à une voix, dites-le en demandant le rappel :
         nous nous arrangerons.
       </p>

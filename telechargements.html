@@ -33,7 +33,7 @@
 <meta name="format-detection" content="telephone=no">
 <link rel="preload" href="/assets/fonts/cormorant-garamond-normal-latin-abcaa8.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/jost-normal-latin-b58a58.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/style.min.css?v=f6444ef6">
+<link rel="stylesheet" href="/assets/css/style.min.css?v=9968b38b">
 <noscript><style>
 /* Les blocs révélés au défilement partent à opacité zéro : sans JavaScript
    pour les révéler, la page se servirait presque vide. On les rétablit. */
@@ -135,7 +135,7 @@
   </details>
   <a href="/compte" class="nm-direct">Mon compte</a>
   <div class="nav-mobile-cta">
-    <a href="/professionnels#partenariat" class="btn btn-gold">Devenir partenaire</a>
+    <a href="/professionnels#partenariat" class="btn btn-gold">Partenariat</a>
     <a href="/offres" class="btn btn-outline">Commander un hommage</a>
   </div>
 </nav>
@@ -213,7 +213,7 @@
   .tl-atouts{grid-template-columns:1fr}
   .tl-atout{padding:1.4rem .2rem}
   .tl-pages{height:330px}
-  .tl-pages img{width:180px}
+  .tl-pages img{width:min(180px,50vw)}
   .tl-pages img:nth-child(2){left:60px}
   .tl-pages img:nth-child(3){left:125px}
   .tl-boutons .btn{width:100%;justify-content:center}
@@ -265,7 +265,7 @@
         <div class="eyebrow">L'application</div>
         <h2 class="h-xl">Une vie, une <em>chanson.</em></h2>
       </div>
-      <div class="tl-galerie">
+      <div class="tl-galerie" tabindex="0" role="region" aria-label="Aperçus de l'application">
 
           <figure class="tl-ecran reveal">
             <div class="tl-tablette petite"><img src="/assets/img/telechargements/tablette-1-personne-480.webp?v=5615b3ec" srcset="/assets/img/telechargements/tablette-1-personne-480.webp?v=5615b3ec 480w, /assets/img/telechargements/tablette-1-personne-900.webp?v=7b3e0f2a 900w" sizes="(max-width: 760px) 70vw, 260px" alt="Écran de l'étape 1, la personne : prénom, surnom, accord des paroles" width="480" height="768" loading="lazy" decoding="async"></div>
@@ -349,23 +349,23 @@
       </div>
       <div class="reveal">
       <div class="faq-item">
-        <button class="faq-q" type="button">Pourquoi l'application n'est-elle pas sur le Play Store ?</button>
+        <button class="faq-q" type="button">Pourquoi l'application n'est-elle pas sur le Play Store ?</button>
         <div class="faq-a"><div class="faq-a-inner">C'est une version de démonstration, distribuée directement aux agences partenaires pour qu'elles l'essaient en conditions réelles. La publication sur le Play Store viendra avec la version définitive.</div></div>
       </div>
       <div class="faq-item">
-        <button class="faq-q" type="button">Android affiche un avertissement : est-ce normal ?</button>
-        <div class="faq-a"><div class="faq-a-inner">Oui. Android prévient chaque fois qu'une application ne vient pas du Play Store. L'application ne demande aucune autorisation particulière : ni contacts, ni photos, ni localisation.</div></div>
+        <button class="faq-q" type="button">Android affiche un avertissement : est-ce normal ?</button>
+        <div class="faq-a"><div class="faq-a-inner">Oui. Android prévient chaque fois qu'une application ne vient pas du Play Store. L'application ne demande aucune autorisation particulière : ni contacts, ni photos, ni localisation.</div></div>
       </div>
       <div class="faq-item">
-        <button class="faq-q" type="button">Les réponses de la famille quittent-elles la tablette ?</button>
+        <button class="faq-q" type="button">Les réponses de la famille quittent-elles la tablette ?</button>
         <div class="faq-a"><div class="faq-a-inner">Pas dans cette version. Tout reste enregistré sur l'appareil, même sans réseau. L'envoi vers votre espace Melodia Pro sera activé avec la connexion conseiller.</div></div>
       </div>
       <div class="faq-item">
-        <button class="faq-q" type="button">Fonctionne-t-elle sur iPhone ou iPad ?</button>
-        <div class="faq-a"><div class="faq-a-inner">Pas encore : cette version est réservée à Android, sur tablette comme sur téléphone. Sur iPad, le questionnaire à imprimer prend le relais.</div></div>
+        <button class="faq-q" type="button">Fonctionne-t-elle sur iPhone ou iPad ?</button>
+        <div class="faq-a"><div class="faq-a-inner">Pas encore : cette version est réservée à Android, sur tablette comme sur téléphone. Sur iPad, le questionnaire à imprimer prend le relais.</div></div>
       </div>
       <div class="faq-item">
-        <button class="faq-q" type="button">Le PDF reprend-il les mêmes questions que l'application ?</button>
+        <button class="faq-q" type="button">Le PDF reprend-il les mêmes questions que l'application ?</button>
         <div class="faq-a"><div class="faq-a-inner">Exactement les mêmes, avec la même numérotation, de 1.1 à 6.4. Les réponses écrites à la main se reportent donc sans erreur dans le dossier de la famille.</div></div>
       </div>
       </div>
@@ -482,7 +482,7 @@
     </div>
   </div>
 </footer>
-<div class="sticky-cta">
+<div class="sticky-cta" role="region" aria-label="Commander ou être rappelé">
   <button type="button" class="btn btn-outline" data-rappel><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8.1 9.9a16 16 0 006 6l1.3-1.2a2 2 0 012.1-.5c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z"/></svg> Être rappelé</button>
   <a href="/offres" class="btn btn-gold">Commander</a>
 </div>
@@ -493,8 +493,8 @@
 </a>
 </nav>
 <script src="/assets/js/config.js?v=be2c27f1"></script>
-<script src="/assets/js/content.js?v=519135cc"></script>
-<script src="/assets/js/main.js?v=5bb569f1"></script>
+<script src="/assets/js/content.js?v=40d65c2c"></script>
+<script src="/assets/js/main.js?v=f87bd1ca"></script>
 <script src="/assets/js/application.js?v=7f9b3448"></script>
 <script src="/assets/js/rappel.js?v=1840ff2c"></script>
 <script src="/assets/js/courrier.js?v=7feee7d2"></script>

@@ -124,12 +124,15 @@
        visiteur restait vingt secondes devant un écran d'attente. Le
        film dure quinze secondes ; le site vaut mieux que quinze
        secondes d'attente. On en montre le début, et l'on entre. */
-    var PLAFOND = REDUCED ? 3500 : 7500;
+    /* Sur téléphone, la plupart des visiteurs arrivent d'un lien Instagram :
+       sept secondes et demie de seuil, c'est le moment où ils repartent. */
+    var ETROIT = window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
+    var PLAFOND = REDUCED ? 2500 : (ETROIT ? 4200 : 5500);
     var depart = Date.now();
     function reste(mini) {
       return Math.max(mini || 0, PLAFOND - (Date.now() - depart));
     }
-    var attente = REDUCED ? 3500 : 5200;
+    var attente = Math.min(PLAFOND, 5200);
     var film = $('.intro-video', intro);
     var bouton_son = $('.intro-son', intro);
     var reseau = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -610,7 +613,9 @@
       /* Hypothèse affichée : environ une famille sur quatre retient l'hommage */
       var taux = 0.25;
       var ventes = Math.round(vol * taux);
-      var moisNet = Math.round(ventes * price * MARGE);
+      /* À l'euro par hommage, comme partout ailleurs sur le site et la
+         brochure : 5 × 179 €, et non 5 × 179,40 €. */
+      var moisNet = ventes * Math.floor(price * MARGE);
       $('#calc-volume-val', calc).textContent = vol + ' obsèques / mois';
       $('#calc-price-val', calc).textContent = euro(price);
       $('#calc-out-ventes', calc).textContent = ventes;

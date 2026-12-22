@@ -10,48 +10,33 @@ Fondateur : **Maxime Charavet** · Powered by **Hyper AI Engine™**
 
 ## 🗂 Structure du site
 
+Les pages `*.html` de la racine sont **générées** : on modifie `build/`, jamais le HTML.
+
 ```
-melodia-funebre/
-├── index.html          Accueil — couverture, preuve, comparatif, offres, témoignages, FAQ
-├── processus.html      Chronologie en 7 étapes, les 5 questions, engagements
-├── demos.html          Écoute des 3 hommages + « du brief à la chanson »
-├── offres.html         Tarifs, comparatif détaillé et tunnel de commande en 6 étapes
-├── professionnels.html Espace B2B + simulateur de revenus partenaire
-├── contact.html        Contact, urgences, formulaire
-├── compte.html         Connexion / inscription (familles et agences)
-├── dashboard-master.html      Console de pilotage (KPIs + Atelier IA)
-├── dashboard-partenaire.html  Espace agence partenaire
-├── dashboard-commercial.html  Console de prospection des collaborateurs
-├── mentions-legales.html · cgv.html · confidentialite.html
-├── 404.html            Page d'erreur, avec liens de rattrapage
-├── api/                Fonctions serverless (paroles, musique — automatisation)
-├── assets/
-│   ├── css/style.css      Design system v4 (sombre + sections ivoire, responsive)
-│   ├── css/dashboard.css  Styles des consoles
-│   ├── js/main.js         Nav, révélations, compteurs, FAQ, carrousel, modales, simulateur
-│   ├── js/player.js       Lecteur audio avec spectre réel (Web Audio API)
-│   ├── js/order.js        Tunnel de commande, récapitulatif vivant, brouillon sauvegardé
-│   ├── js/atelier-music.js  Atelier : export vers Suno et rattachement de l'hommage
-│   ├── js/livraison.js      Dépôt du MP3 et courriel de livraison
-│   ├── js/rappel.js         Demande de rappel, en place du téléphone
-│   ├── js/commercial.js     Console commerciale : annuaire, fiches, courriels
-│   ├── js/content.js        Applique le contenu éditable sur les pages
-│   ├── js/proprietaire.js   Mode propriétaire : édition du site, clients, publication
-│   ├── js/auth.js         Comptes et sessions (localStorage ou Supabase)
-│   └── js/config.js       Configuration Supabase (vide = mode démo)
-├── audio/              3 démos MP3 (Maurice, Monique, Sergio)
-├── assets/data/content.json  Contenu éditable depuis le mode propriétaire
-├── build/              Générateur des pages (npm run pages)
-├── scripts/check.js    Vérifie les fichiers et les liens internes
-├── scripts/serve-lan.js  Serveur local accessible depuis un téléphone du réseau
-├── vercel.json         Config hébergement (cache, sécurité, clean URLs)
-├── site.webmanifest    Installation sur l'écran d'accueil (PWA)
-├── favicon.ico         + jeu d'icônes dans assets/img/icons/
-├── .env.example        Modèle des variables d'environnement
-├── robots.txt          SEO (consoles exclues de l'indexation)
-├── sitemap.xml         Plan du site pour Google
-└── .github/workflows/  Validation + déploiement automatique
+build/p-*.js         Une page (ou une famille de pages) par fichier
+build/gen.js         En-tête, menu, pied de page, données structurées
+build/parts.js       Blocs communs : offres, FAQ, QR, comparatif, partage
+build/data.js        Offres, options, FAQ, témoignages
+build/pdf*.js        Brochures et plaquettes → documents/
+assets/data/content.json   Contenu éditable depuis le mode propriétaire
+assets/css/style.css       Source ; style.min.css en est tiré par la génération
+api/  lib/           Fonctions serverless et leur logique
+pro.html             Console des agences (/pro, démonstration : /pro?demo=1)
+dashboard-*.html     Consoles de la maison, fermées par middleware.js
+supabase/            Schéma et migrations
+tests/               api, pro, e2e
 ```
+
+Après toute modification :
+
+```bash
+npm run pages    # régénère les pages, le sitemap, sw.js et les empreintes
+npm run check    # fichiers, liens, contrastes, tailles, titres
+npm test         # API, console des agences, logique de prospection
+```
+
+Les montants destinés aux agences s'affichent **à l'euro**, sans centimes
+(89 / 179 / 299 €), sur le site comme dans les PDF.
 
 ## 🖥 Tester en local
 

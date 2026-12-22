@@ -3,7 +3,7 @@ const P = require('./parts.js');
 const MED = require('./medias.js');
 
 const FAQ_B2B = [
-  { q: "Comment sommes-nous rémunérés exactement ?", a: "Vous conservez 60 % du montant payé par la famille. Sur une offre Prestige à 299 €, votre agence garde 179,40 € et nous reverse 119,60 €. Le règlement se fait mensuellement, sur facture récapitulative." },
+  { q: "Comment sommes-nous rémunérés exactement ?", a: "Vous conservez 60 % du montant payé par la famille. Sur une offre Prestige à 299 €, votre agence garde 179 € et nous reverse 120 €. Le règlement se fait mensuellement, sur facture récapitulative." },
   { q: "Devons-nous avancer de l'argent ou acheter un stock ?", a: "Non. Aucun investissement, aucun stock, aucun abonnement, aucun minimum. Vous ne payez que sur les hommages effectivement commandés par vos familles." },
   { q: "Qui parle à la famille ?", a: "Vous restez l'interlocuteur de la famille. Vous pouvez soit saisir le brief vous-même en trois minutes depuis votre espace, soit nous transmettre le contact pour que nous menions l'entretien de cinq minutes à votre place, en votre nom." },
   { q: "Que se passe-t-il si la famille n'est pas satisfaite ?", a: "Nous reprenons la composition à nos frais. Si la famille refuse malgré tout l'œuvre, elle n'est pas facturée — et votre agence n'avance rien. Le risque commercial est intégralement de notre côté." },
@@ -33,6 +33,17 @@ function kit() {
   const ordre = { mixte: 0, pro: 1, famille: 2 };
   const pieces = [...MED.MEDIAS].sort((a, b) => ordre[a.audience] - ordre[b.audience]);
 
+  /* Vingt-quatre pièces à la file faisaient la moitié de la page : sur
+     un téléphone, 24 000 pixels à traverser avant d'atteindre les
+     conditions et le formulaire. Huit suffisent à juger le matériel ;
+     les autres s'ouvrent à la demande, et leurs images ne se chargent
+     qu'à ce moment-là. */
+  const VITRINE = ['devenez-partenaire', 'violoncelliste', 'poignee-de-main', 'plaque-et-telephone',
+    'emotion-eternelle', 'chaque-vie-sa-melodie', 'bien-plus-quun-souvenir', 'duo-au-piano'];
+  const nom = (m) => m.id || m.slug;
+  const choix = VITRINE.map((v) => pieces.find((m) => nom(m) === v)).filter(Boolean);
+  const reste = pieces.filter((m) => !choix.includes(m));
+
   return `
   <!-- ═══ LE KIT DE COMMUNICATION ═══ -->
   <section class="section section-top" id="kit">
@@ -42,9 +53,15 @@ function kit() {
         <h2 class="h-xl">Les visuels sont<br><em>déjà faits.</em></h2>
         <p class="lead" style="margin:1.6rem auto 0;max-width:46rem;">Vous n'avez rien à produire. Voici le matériel, libre d'usage pour votre agence : à publier, à envoyer à une famille, à passer sur l'écran de votre accueil.</p>
       </div>
-      <div class="kit">
-${pieces.map(P.pieceMedia).join('\n')}
+      <div class="kit kit-choix">
+${choix.map(P.pieceMedia).join('\n')}
       </div>
+      <details class="kit-suite">
+        <summary><span class="kit-suite-ouvrir">Voir les ${reste.length} autres visuels</span><span class="kit-suite-fermer">Replier</span></summary>
+        <div class="kit">
+${reste.map(P.pieceMedia).join('\n')}
+        </div>
+      </details>
       <p class="center reveal kit-note">Ces fichiers sont calibrés pour l'écran — réseaux sociaux, courriel, écran d'accueil. Pour une impression grand format, demandez-nous les versions haute définition : <button type="button" class="lien-rappel" data-rappel>être rappelé</button>.</p>
     </div>
   </section>`;
@@ -97,14 +114,17 @@ module.exports = {
         <a href="/exemple" class="btn btn-outline btn-lg">Voir un hommage</a>
       </div>
       <p class="note" style="margin-top:1.4rem;">
-        Aucun formulaire à remplir pour la démonstration · <a href="#calculateur">Simuler mes revenus</a>
+        <a class="lien-brochure" href="/documents/melodia-brochure-professionnels.pdf" download>Télécharger la brochure</a> (PDF, 6 pages, 1 Mo) · à lire ou à transmettre à votre associé
       </p>
+      <nav class="raccourcis-pro" aria-label="Aller directement à">
+        <a href="#raisons">Vos avantages</a><a href="#calculateur">Vos revenus</a><a href="#famille">Ce que vit la famille</a><a href="#qr-memorial">Le QR code</a><a href="#kit">Vos visuels</a><a href="#partenariat">Les conditions</a>
+      </nav>
     </div>
   </section>
 
   <section class="section-sm">
     <div class="wrap">
-      <div class="grid-4 reveal">
+      <div class="grid-4 chiffres-2 reveal">
         <div class="stat" style="border:1px solid var(--line-soft);border-radius:var(--radius-lg);"><div class="stat-num"><span data-count="60" data-suffix="%">60%</span></div><div class="stat-label">Marge agence</div></div>
         <div class="stat" style="border:1px solid var(--line-soft);border-radius:var(--radius-lg);"><div class="stat-num"><span data-count="0" data-suffix="€">0€</span></div><div class="stat-label">Investissement</div></div>
         <div class="stat" style="border:1px solid var(--line-soft);border-radius:var(--radius-lg);"><div class="stat-num"><span data-count="24" data-suffix="h">24h</span></div><div class="stat-label">Livraison</div></div>
@@ -113,32 +133,20 @@ module.exports = {
     </div>
   </section>
 
-  <!-- ═══ LA CONSOLE DES AGENCES ═══
-       La console /pro existait, avec une démonstration ouverte à tous,
-       et aucune page publique n'y menait. Une agence qui veut se faire
-       une idée seule, un dimanche soir, a désormais sa porte : la
-       démonstration (sans compte), puis l'ouverture du compte de
-       l'agence, validé par la maison. -->
-  <section class="section" id="console">
+  <!-- ═══ POURQUOI PROPOSER MELODIA ═══ -->
+  <section class="section section-light" id="raisons">
     <div class="wrap">
-      <div class="grid-2 console-pro-bloc">
-        <div class="reveal">
-          <div class="eyebrow">La console des agences</div>
-          <h2 class="h-xl">Essayez seul,<br><em>avant de nous parler.</em></h2>
-          <span class="filet-or" data-filet aria-hidden="true"></span>
-          <ul class="liste-sobre" data-recueil>
-            <li data-recueil-item>Le questionnaire famille en sept étapes, rempli avec elle ou à sa place.</li>
-            <li data-recueil-item>Un essai gratuit par agence : un extrait composé de deux minutes trente.</li>
-            <li data-recueil-item>Le suivi de chaque dossier, la page de souvenir et son QR code.</li>
-            <li data-recueil-item>Votre logo sur les documents remis aux familles.</li>
-          </ul>
-          <div class="hero-actions" style="margin-top:2rem;">
-            <a href="/pro?demo=1" class="btn btn-gold btn-lg">Voir la démonstration</a>
-            <a href="/compte?retour=%2Fpro" class="btn btn-outline btn-lg">Ouvrir le compte de l'agence</a>
-          </div>
-          <p class="note" style="margin-top:1.2rem;">Démonstration sans compte, avec des dossiers fictifs. Chaque compte d'agence est vérifié par la maison avant le premier essai.</p>
-        </div>
-        <div class="lumiere-3d" data-lumiere-3d role="img" aria-label="Une médaille sombre cerclée d'un filet d'or, qu'une lumière chaude effleure"></div>
+      <div class="center reveal" style="margin-bottom:3rem;">
+        <div class="eyebrow">Six raisons, une seule question</div>
+        <h2 class="h-xl">Pourquoi votre agence devrait<br>proposer <em>Melodia Funèbre</em> ?</h2>
+      </div>
+      <div class="grid-3">
+        <div class="card card-lift reveal"><div class="card-icon">${ICON.users}</div><h3 class="h-lg">Différenciation</h3><p>Trois agences se partagent la même ville et le même catalogue de cercueils. Celle qui fait entendre une chanson écrite pour le défunt devient celle qu'on recommande à la sortie. Nous limitons volontairement le nombre de partenaires par bassin de population, pour que l'avantage reste un avantage.</p></div>
+        <div class="card card-lift reveal"><div class="card-icon">${ICON.heart}</div><h3 class="h-lg">Une expérience émotionnelle</h3><p>Aux obsèques, la musique n'a presque jamais connu le défunt. Un Ave Maria pour une grand-mère qui ne chantait qu'en cuisine. Ici, la salle entend son prénom, son métier, ses manies. C'est le seul moment de la cérémonie que les familles n'avaient pas pu rendre personnel.</p></div>
+        <div class="card card-lift reveal"><div class="card-icon">${ICON.clock}</div><h3 class="h-lg">Aucun travail de production</h3><p>Vous présentez, nous produisons. Entretien, écriture, composition, mixage, relecture humaine, livraison : tout est de notre côté. Rien à installer, aucune compétence musicale requise, et aucune démarche SACEM — chaque œuvre est originale et cédée avec ses droits d'usage.</p></div>
+        <div class="card card-lift reveal"><div class="card-icon">${ICON.ecran}</div><h3 class="h-lg">Une solution digitale</h3><p>Un espace partenaire, pas un classeur. Vous saisissez le brief en trois minutes, vous suivez l'avancement, vous faites écouter le catalogue en rendez-vous et vous retrouvez votre récapitulatif de fin de mois. Rien à installer : cela s'ouvre dans le navigateur, y compris sur le téléphone du conseiller.</p></div>
+        <div class="card card-lift reveal"><div class="card-icon">${ICON.qr}</div><h3 class="h-lg">Le QR code</h3><p>L'hommage ne s'arrête pas au jour de la cérémonie. Un code à faire graver sur la plaque ou le monument ouvre une page où l'œuvre se joue, avec les mots de la famille et ses photos. Un petit-enfant qui passera au cimetière dans quinze ans entendra la chanson de son grand-père.</p></div>
+        <div class="card card-lift reveal"><div class="card-icon">${ICON.phone}</div><h3 class="h-lg">L'accompagnement de la famille</h3><p>Cinq questions, cinq minutes : nous menons l'entretien, ou vous le menez vous-même. La famille garde ensuite son espace, où elle écoute, télécharge, ajoute ses photos et publie sa page quand elle le décide. Si l'œuvre ne touche pas, elle est reprise à nos frais.</p></div>
       </div>
     </div>
   </section>
@@ -168,8 +176,8 @@ module.exports = {
         </div>
         <div class="calc-out">
           <div class="calc-cell"><div class="calc-cell-num" id="calc-out-ventes">5</div><div class="calc-cell-lbl">Hommages<br>par mois</div></div>
-          <div class="calc-cell"><div class="calc-cell-num" id="calc-out-mois">897 €</div><div class="calc-cell-lbl">Marge nette<br>mensuelle</div></div>
-          <div class="calc-cell"><div class="calc-cell-num" id="calc-out-an">10 764 €</div><div class="calc-cell-lbl">Marge nette<br>annuelle</div></div>
+          <div class="calc-cell"><div class="calc-cell-num" id="calc-out-mois">895 €</div><div class="calc-cell-lbl">Marge nette<br>mensuelle</div></div>
+          <div class="calc-cell"><div class="calc-cell-num" id="calc-out-an">10 740 €</div><div class="calc-cell-lbl">Marge nette<br>annuelle</div></div>
         </div>
         <p class="note">
           Estimation indicative · marge de 60 % · taux de prise retenu : 25 %<br>Ne constitue pas un engagement contractuel
@@ -181,103 +189,8 @@ module.exports = {
     </div>
   </section>
 
-  <!-- ═══ POURQUOI PROPOSER MELODIA ═══ -->
-  <section class="section section-light">
-    <div class="wrap">
-      <div class="center reveal" style="margin-bottom:3rem;">
-        <div class="eyebrow">Sept raisons, une seule question</div>
-        <h2 class="h-xl">Pourquoi votre agence devrait<br>proposer <em>Melodia Funèbre</em> ?</h2>
-      </div>
-      <div class="grid-3">
-        <div class="card card-lift reveal"><div class="card-icon">${ICON.users}</div><h3 class="h-lg">Différenciation</h3><p>Trois agences se partagent la même ville et le même catalogue de cercueils. Celle qui fait entendre une chanson écrite pour le défunt devient celle qu'on recommande à la sortie. Nous limitons volontairement le nombre de partenaires par bassin de population, pour que l'avantage reste un avantage.</p></div>
-        <div class="card card-lift reveal"><div class="card-icon">${ICON.heart}</div><h3 class="h-lg">Une expérience émotionnelle</h3><p>Aux obsèques, la musique n'a presque jamais connu le défunt. Un Ave Maria pour une grand-mère qui ne chantait qu'en cuisine. Ici, la salle entend son prénom, son métier, ses manies. C'est le seul moment de la cérémonie que les familles n'avaient pas pu rendre personnel.</p></div>
-        <div class="card card-lift reveal"><div class="card-icon">${ICON.clock}</div><h3 class="h-lg">Aucun travail de production</h3><p>Vous présentez, nous produisons. Entretien, écriture, composition, mixage, relecture humaine, livraison : tout est de notre côté. Rien à installer, aucune compétence musicale requise, et aucune démarche SACEM — chaque œuvre est originale et cédée avec ses droits d'usage.</p></div>
-        <div class="card card-lift reveal"><div class="card-icon">${ICON.ecran}</div><h3 class="h-lg">Une solution digitale</h3><p>Un espace partenaire, pas un classeur. Vous saisissez le brief en trois minutes, vous suivez l'avancement, vous faites écouter le catalogue en rendez-vous et vous retrouvez votre récapitulatif de fin de mois. Rien à installer : cela s'ouvre dans le navigateur, y compris sur le téléphone du conseiller.</p></div>
-        <div class="card card-lift reveal"><div class="card-icon">${ICON.qr}</div><h3 class="h-lg">Le QR code</h3><p>L'hommage ne s'arrête pas au jour de la cérémonie. Un code à faire graver sur la plaque ou le monument ouvre une page où l'œuvre se joue, avec les mots de la famille et ses photos. Un petit-enfant qui passera au cimetière dans quinze ans entendra la chanson de son grand-père.</p></div>
-        <div class="card card-lift reveal"><div class="card-icon">${ICON.phone}</div><h3 class="h-lg">L'accompagnement de la famille</h3><p>Cinq questions, cinq minutes : nous menons l'entretien, ou vous le menez vous-même. La famille garde ensuite son espace, où elle écoute, télécharge, ajoute ses photos et publie sa page quand elle le décide. Si l'œuvre ne touche pas, elle est reprise à nos frais.</p></div>
-        <div class="card card-lift reveal"><div class="card-icon">${ICON.euro}</div><h3 class="h-lg">Un vrai partenariat</h3><p>Vous conservez 60 % du montant payé par la famille, soit 179 € nets sur une offre Prestige. Aucun investissement, aucun stock, aucun minimum, aucun engagement de durée. Un essai gratuit par agence, et vous parlez au fondateur — pas à une plateforme.</p></div>
-      </div>      </div>
-    </div>
-  </section>
-
-${P.chaineQR({ clair: false })}
-
-
-  <!-- ═══ COMMENT ÇA MARCHE ═══ -->
-  <section class="section">
-    <div class="wrap-tight">
-      <div class="center reveal" style="margin-bottom:3.5rem;">
-        <div class="eyebrow">Le partenariat</div>
-        <h2 class="h-xl">Vingt minutes<br>pour <em>démarrer.</em></h2>
-      </div>
-      <div class="steps">
-        <div class="step reveal"><div class="step-dot">1</div><div class="step-body"><h3>Vous créez votre compte partenaire</h3><p>Trois minutes, aucune pièce justificative à ce stade. Vous accédez immédiatement à votre tableau de bord.</p><span class="step-time">3 minutes</span></div></div>
-        <div class="step reveal"><div class="step-dot">2</div><div class="step-body"><h3>Vous recevez le kit de présentation</h3><p>Une plaquette à remettre aux familles, un argumentaire court, et les {{HOMMAGES}} hommages de démonstration à faire écouter en rendez-vous.</p><span class="step-time">Immédiat</span></div></div>
-        <div class="step reveal"><div class="step-dot">3</div><div class="step-body"><h3>Nous composons votre première œuvre, offerte</h3><p>Sur la prochaine famille qui vous le demande. Vous présentez un hommage réel, pas une promesse commerciale.</p><span class="step-time">24 heures</span></div></div>
-        <div class="step reveal"><div class="step-dot">4</div><div class="step-body"><h3>Vous présentez, la famille décide</h3><p>Trente secondes suffisent en rendez-vous : « Nous pouvons faire composer une chanson originale pour lui, livrée avant la cérémonie. » Puis vous faites écouter.</p><span class="step-time">30 secondes</span></div></div>
-        <div class="step reveal"><div class="step-dot">5</div><div class="step-body"><h3>Vous saisissez le brief, ou vous nous passez le relais</h3><p>Trois minutes depuis votre espace, ou vous nous transmettez le contact et nous menons l'entretien en votre nom.</p><span class="step-time">3 minutes</span></div></div>
-        <div class="step reveal"><div class="step-dot">6</div><div class="step-body"><h3>Vous encaissez votre marge</h3><p>Facture récapitulative mensuelle. Vous conservez 60 %, nous facturons les 40 % restants. Aucun minimum, aucun engagement de durée.</p><span class="step-time">Mensuel</span></div></div>
-      </div>
-${P.afficheCampagne('poignee-de-main',
-  'Deux professionnels se serrant la main dans le hall d\u2019une agence, sous le logo Melodia Fun\u00e8bre',
-  'Six \u00e9tapes, et rien \u00e0 signer avant la premi\u00e8re \u0153uvre. Le partenariat commence par un accord, pas par un contrat de distribution.')}
-    </div>
-  </section>
-
-  <!-- ═══ TÉMOIGNAGE PRO ═══ -->
-  <section class="section section-light">
-    <div class="wrap-tight center reveal">
-      <div class="eyebrow" style="justify-content:center;">Ils l'ont fait</div>
-      <p style="font-family:var(--ff-d);font-style:italic;font-size:clamp(1.4rem,3vw,2.1rem);line-height:1.45;color:var(--ivory-ink);margin-top:1.6rem;">« En trente ans de métier, je n'avais jamais vu une famille redemander la musique trois fois après la cérémonie. Depuis, je le propose à chaque premier rendez-vous. »</p>
-      <div class="mono" style="margin-top:1.6rem;">Directeur d'agence de pompes funèbres — Lyon</div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="wrap-tight">
-      <div class="center reveal" style="margin-bottom:2.5rem;">
-        <div class="eyebrow">Questions des professionnels</div>
-        <h2 class="h-xl">Ce que les agences<br>nous <em>demandent.</em></h2>
-      </div>
-      <div class="reveal">
-${P.faq(FAQ_B2B)}
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══ POURQUOI PROPOSER ═══
-       Six cartes, pas douze : au-delà, on ne lit plus, on survole. -->
-  <section class="section">
-    <div class="wrap">
-      <div class="center reveal" style="margin-bottom:2.8rem;">
-        <div class="eyebrow">L'intérêt pour votre agence</div>
-        <h2 class="h-xl">Pourquoi proposer<br><em>Melodia Funèbre ?</em></h2>
-      </div>
-      <div class="pq-grille">
-        <article class="pq reveal"><span class="pq-ico" aria-hidden="true">♪</span>
-          <h3>Une expérience mémorable</h3>
-          <p>Transformez un hommage en souvenir musical durable. La famille repart avec une œuvre, pas avec un souvenir qui s'efface.</p></article>
-        <article class="pq reveal"><span class="pq-ico" aria-hidden="true">◈</span>
-          <h3>Un service différenciant</h3>
-          <p>Proposez aux familles une expérience que les autres agences funéraires ne proposent pas. C'est souvent ce qui décide du choix d'une maison.</p></article>
-        <article class="pq reveal"><span class="pq-ico" aria-hidden="true">✧</span>
-          <h3>Simple pour vos équipes</h3>
-          <p>Vous ne gérez aucune production musicale. Un brief de cinq minutes, ou un simple contact transmis, et nous nous occupons du reste.</p></article>
-        <article class="pq reveal"><span class="pq-ico" aria-hidden="true">✎</span>
-          <h3>Une solution personnalisée</h3>
-          <p>Chaque hommage est créé autour de l'histoire du défunt : son métier, ses gestes, ses habitudes, ce que sa famille raconte de lui.</p></article>
-        <article class="pq reveal"><span class="pq-ico" aria-hidden="true">◷</span>
-          <h3>Un souvenir qui reste</h3>
-          <p>La famille conserve la musique et retrouve l'hommage dans le temps. Un anniversaire, une Toussaint : l'œuvre est toujours là.</p></article>
-        <article class="pq reveal"><span class="pq-ico" aria-hidden="true">▦</span>
-          <h3>Une expérience digitale</h3>
-          <p>Page hommage, écoute en ligne et QR code à graver sur une plaque. Le numérique au service du recueillement, pas l'inverse.</p></article>
-      </div>
-    </div>
-  </section>
-
   <!-- ═══ LE PARCOURS DE LA FAMILLE ═══ -->
-  <section class="section section-light">
+  <section class="section section-light" id="famille">
     <div class="wrap">
       <div class="center reveal" style="margin-bottom:3rem;">
         <div class="eyebrow">Ce que vit la famille</div>
@@ -311,15 +224,14 @@ ${P.faq(FAQ_B2B)}
     </div>
   </section>
 
+${P.chaineQR({ clair: false })}
+
+
   <!-- ═══ LES SUPPORTS DU CODE ═══ -->
   <section class="section">
     <div class="wrap">
-      <div class="center reveal" style="margin-bottom:2.6rem;">
-        <div class="eyebrow">Le code</div>
-        <h2 class="h-xl">Un QR code pour<br>retrouver <em>son histoire.</em></h2>
-        <p class="lead" style="margin:1.6rem auto 0;max-width:42rem;">Nous fournissons le fichier de gravure, en vectoriel et au format de la plaque. Votre agence choisit le support et le réalise.</p>
-      </div>
-      <figure class="guide-photo reveal" style="margin-bottom:2.4rem;">
+      <div class="supports-duo">
+      <figure class="guide-photo reveal">
         <picture>
           <source type="image/webp" srcset="assets/img/plaque-qr-700.webp 700w, assets/img/plaque-qr-1100.webp 1100w" sizes="(max-width: 760px) 92vw, 560px">
           <img src="assets/img/plaque-qr-700.jpg"
@@ -330,6 +242,12 @@ ${P.faq(FAQ_B2B)}
         </picture>
         <figcaption>Le fichier de gravure est fourni en vectoriel, aux dimensions de la plaque.</figcaption>
       </figure>
+      <div>
+        <div class="reveal">
+          <div class="eyebrow">Les supports du code</div>
+          <h2 class="h-xl">Vous choisissez<br><em>où le graver.</em></h2>
+          <p class="lead" style="margin:1.4rem 0 2rem;">Nous fournissons le fichier de gravure, en vectoriel et au format de la plaque. Votre agence choisit le support et le réalise.</p>
+        </div>
       <div class="supports">
         <div class="support reveal"><b>Plaque commémorative</b><span>Granit, laiton ou inox, posée près de la sépulture.</span></div>
         <div class="support reveal"><b>Carte souvenir</b><span>Remise aux proches le jour de la cérémonie.</span></div>
@@ -338,31 +256,63 @@ ${P.faq(FAQ_B2B)}
         <div class="support reveal"><b>Faire-part</b><span>Pour ceux qui n'ont pas pu se déplacer.</span></div>
         <div class="support reveal"><b>Votre propre support</b><span>Nous fournissons le fichier, vous décidez de la forme.</span></div>
       </div>
-    </div>
-  </section>
-
-  <!-- ═══ L'ARGUMENT DU DIRIGEANT ═══
-       Le ton compte plus que le fond ici : le contexte est celui du
-       deuil, et une page qui parle de « nouveau relais de croissance »
-       ferait fermer l'onglet à un homme de métier. -->
-  <section class="section section-light">
-    <div class="wrap-tight">
-      <div class="reveal">
-        <div class="eyebrow">Pour le dirigeant</div>
-        <h2 class="h-xl">Une nouvelle source de valeur<br>pour <em>votre agence.</em></h2>
-        <p class="lead" style="margin:1.8rem 0 2rem;">Nous n'allons pas vous promettre des chiffres. Ce que nous pouvons dire tient en cinq points, et chacun se vérifie dès les premières familles.</p>
-        <ul class="valeur">
-          <li><b>Différencier votre accompagnement</b> — là où toutes les maisons proposent les mêmes prestations, vous proposez quelque chose qui n'existe pas ailleurs.</li>
-          <li><b>Enrichir votre offre</b> — sans stock, sans formation, sans matériel, et sans rien avancer.</li>
-          <li><b>Proposer un service émotionnel supplémentaire</b> — une famille qui repart avec une œuvre s'en souvient longtemps, et le dit.</li>
-          <li><b>Créer une expérience moderne</b> — page en ligne et QR code, pour des familles qui vivent déjà comme ça.</li>
-          <li><b>Renforcer votre image de marque</b> — c'est souvent le détail qu'on raconte autour de soi après des obsèques.</li>
-        </ul>
-        <p class="valeur-note">Nous ne présentons pas cela comme une opportunité commerciale à saisir. C'est un service de plus à rendre à des familles en deuil, qui se trouve être aussi une source de marge.</p>
+      </div>
       </div>
     </div>
   </section>
 
+  <!-- ═══ COMMENT ÇA MARCHE ═══ -->
+  <section class="section">
+    <div class="wrap-tight">
+      <div class="center reveal" style="margin-bottom:3.5rem;">
+        <div class="eyebrow">Le partenariat</div>
+        <h2 class="h-xl">Vingt minutes<br>pour <em>démarrer.</em></h2>
+      </div>
+      <div class="steps">
+        <div class="step reveal"><div class="step-dot">1</div><div class="step-body"><h3>Vous créez votre compte partenaire</h3><p>Trois minutes, aucune pièce justificative à ce stade. Vous accédez immédiatement à votre tableau de bord.</p><span class="step-time">3 minutes</span></div></div>
+        <div class="step reveal"><div class="step-dot">2</div><div class="step-body"><h3>Vous recevez le kit de présentation</h3><p>Une plaquette à remettre aux familles, un argumentaire court, et les {{HOMMAGES}} hommages de démonstration à faire écouter en rendez-vous.</p><span class="step-time">Immédiat</span></div></div>
+        <div class="step reveal"><div class="step-dot">3</div><div class="step-body"><h3>Nous composons votre première œuvre, offerte</h3><p>Sur la prochaine famille qui vous le demande. Vous présentez un hommage réel, pas une promesse commerciale.</p><span class="step-time">24 heures</span></div></div>
+        <div class="step reveal"><div class="step-dot">4</div><div class="step-body"><h3>Vous présentez, la famille décide</h3><p>Trente secondes suffisent en rendez-vous : « Nous pouvons faire composer une chanson originale pour lui, livrée avant la cérémonie. » Puis vous faites écouter.</p><span class="step-time">30 secondes</span></div></div>
+        <div class="step reveal"><div class="step-dot">5</div><div class="step-body"><h3>Vous saisissez le brief, ou vous nous passez le relais</h3><p>Trois minutes depuis votre espace, ou vous nous transmettez le contact et nous menons l'entretien en votre nom.</p><span class="step-time">3 minutes</span></div></div>
+        <div class="step reveal"><div class="step-dot">6</div><div class="step-body"><h3>Vous encaissez votre marge</h3><p>Facture récapitulative mensuelle. Vous conservez 60 %, nous facturons les 40 % restants. Aucun minimum, aucun engagement de durée.</p><span class="step-time">Mensuel</span></div></div>
+      </div>
+${P.afficheCampagne('poignee-de-main',
+  'Deux professionnels se serrant la main dans le hall d\u2019une agence, sous le logo Melodia Fun\u00e8bre',
+  'Six \u00e9tapes, et rien \u00e0 signer avant la premi\u00e8re \u0153uvre. Le partenariat commence par un accord, pas par un contrat de distribution.')}
+    </div>
+  </section>
+
+  <!-- ═══ LA CONSOLE DES AGENCES ═══
+       La console /pro existait, avec une démonstration ouverte à tous,
+       et aucune page publique n'y menait. Une agence qui veut se faire
+       une idée seule, un dimanche soir, a désormais sa porte : la
+       démonstration (sans compte), puis l'ouverture du compte de
+       l'agence, validé par la maison. -->
+  <section class="section" id="console">
+    <div class="wrap">
+      <div class="grid-2 console-pro-bloc">
+        <div class="reveal">
+          <div class="eyebrow">La console des agences</div>
+          <h2 class="h-xl">Essayez seul,<br><em>avant de nous parler.</em></h2>
+          <span class="filet-or" data-filet aria-hidden="true"></span>
+          <ul class="liste-sobre" data-recueil>
+            <li data-recueil-item>Le questionnaire famille en sept étapes, rempli avec elle ou à sa place.</li>
+            <li data-recueil-item>Un essai gratuit par agence : un extrait composé de deux minutes trente.</li>
+            <li data-recueil-item>Le suivi de chaque dossier, la page de souvenir et son QR code.</li>
+            <li data-recueil-item>Votre logo sur les documents remis aux familles.</li>
+          </ul>
+          <div class="hero-actions" style="margin-top:2rem;">
+            <a href="/pro?demo=1" class="btn btn-gold btn-lg">Voir la démonstration</a>
+            <a href="/compte?retour=%2Fpro" class="btn btn-outline btn-lg">Ouvrir le compte de l'agence</a>
+          </div>
+          <p class="note" style="margin-top:1.2rem;">Démonstration sans compte, avec des dossiers fictifs. Chaque compte d'agence est vérifié par la maison avant le premier essai.</p>
+        </div>
+        <div class="lumiere-3d" data-lumiere-3d role="img" aria-label="Une médaille sombre cerclée d'un filet d'or, qu'une lumière chaude effleure"></div>
+      </div>
+    </div>
+  </section>
+
+${kit()}
   <!-- ═══ LA CONFIANCE ═══
        Aucune donnée réelle n'existe encore : le lancement commercial
        n'a pas eu lieu. Inventer un avis, un chiffre ou un logo de
@@ -395,7 +345,6 @@ ${P.faq(FAQ_B2B)}
     </div>
   </section>
 
-${kit()}
   <!-- ═══ LES CONDITIONS, ET LA DEMANDE ═══
        Cette section porte l'ancre « #partenariat » : c'est là que
        mènent tous les boutons « Devenir partenaire » du site. -->
@@ -481,6 +430,18 @@ ${kit()}
           <button type="submit" class="btn btn-gold btn-block btn-lg" id="pt-envoyer">Envoyer ma demande</button>
           <p class="part-rgpd">Vos coordonnées servent uniquement à répondre à cette demande. Elles ne sont ni revendues, ni utilisées pour autre chose. Voir notre <a href="/confidentialite">politique de confidentialité</a>.</p>
         </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap-tight">
+      <div class="center reveal" style="margin-bottom:2.5rem;">
+        <div class="eyebrow">Questions des professionnels</div>
+        <h2 class="h-xl">Ce que les agences<br>nous <em>demandent.</em></h2>
+      </div>
+      <div class="reveal">
+${P.faq(FAQ_B2B)}
       </div>
     </div>
   </section>

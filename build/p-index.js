@@ -199,31 +199,6 @@ ${P.oeuvres('hommage')}
     </div>
   </section>
 
-  <!-- ═══ LE PROBLÈME ═══ -->
-  <section class="section">
-    <div class="wrap">
-      <div class="grid-2" style="gap:4.5rem;align-items:center;">
-        <div class="reveal">
-          <div class="eyebrow">La maison</div>
-          <h2 class="h-xl">Née d'un adieu<br>qui sonnait <em>faux.</em></h2>
-          <p class="lead" style="margin-top:1.8rem;">Aux obsèques, la musique n'a presque jamais connu le défunt. Un Ave Maria pour une grand-mère qui ne chantait qu'en cuisine. Une valse pour un homme qui sifflait dans ses champs. L'hommage le plus intime d'une vie, réduit à une citation empruntée.</p>
-          <p class="lead" style="margin-top:1.2rem;">Melodia Funèbre existe pour corriger cela : composer, pour chaque personne qui s'en va, la chanson qu'elle méritait.</p>
-          <a href="/processus" class="btn btn-outline" style="margin-top:2rem;">Comment nous procédons</a>
-        </div>
-        <div class="reveal reveal-d1">
-          <div class="grid-2" style="gap:0;">
-            <div class="stat" style="border-right:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);"><div class="stat-num"><span data-count="24" data-suffix="h">24h</span></div><div class="stat-label">De l'entretien à l'œuvre</div></div>
-            <div class="stat" style="border-bottom:1px solid var(--line-soft);"><div class="stat-num"><span data-count="0" data-suffix="€">0€</span></div><div class="stat-label">Droits SACEM</div></div>
-            <div class="stat" style="border-right:1px solid var(--line-soft);"><div class="stat-num"><span data-count="100" data-suffix="%">100%</span></div><div class="stat-label">Œuvre originale</div></div>
-            <div class="stat"><div class="stat-num">∞</div><div class="stat-label">À vous, à vie</div></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-${P.partage('Melodia Funèbre — une chanson composée pour votre défunt', "Une œuvre originale écrite à partir de ce que vous racontez de lui, livrée en 24 h.")}
-${P.urgency()}
 
   
   <div class="orn-portee-hote" data-orn-portee="actes"></div>
@@ -261,42 +236,6 @@ ${P.urgency()}
   </section>
 
 
-${P.chaineQR()}
-
-  <!-- ═══ COMPARATIF ═══ -->
-  <section class="section section-light">
-    <div class="wrap">
-      <div class="center reveal" style="margin-bottom:3rem;">
-        <div class="eyebrow">Sans détour</div>
-        <h2 class="h-xl">Ce que les autres<br>solutions <em>ne font pas.</em></h2>
-        <p class="lead" style="margin-top:1.4rem;">Trois façons d'apporter de la musique à une cérémonie. Voici honnêtement ce que chacune permet.</p>
-      </div>
-${P.scrollHint()}
-      <div class="compare-wrap reveal">
-        <table class="compare">
-          <thead>
-            <tr>
-              <th scope="col"><span class="hors-vue">Ce qui est comparé</span></th>
-              <th scope="col">Musique du commerce</th>
-              <th scope="col">Musicien sur place</th>
-              <th scope="col" class="col-hl">Melodia Funèbre</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row">Écrite pour le défunt</th><td class="no">Non</td><td class="no">Non</td><td class="col-hl yes">Oui</td></tr>
-            <tr><th scope="row">Droits de diffusion à régler</th><td>Oui, SACEM</td><td>Oui, SACEM</td><td class="col-hl yes">Aucun</td></tr>
-            <tr><th scope="row">Délai d'obtention</th><td>Immédiat</td><td>1 à 2 semaines</td><td class="col-hl">24 heures</td></tr>
-            <tr><th scope="row">Budget courant</th><td>0 à 30 €</td><td>400 à 900 €</td><td class="col-hl">149 à 499 €</td></tr>
-            <tr><th scope="row">Conservable par la famille</th><td class="no">Sous licence</td><td class="no">Rarement</td><td class="col-hl yes">Oui, à vie</td></tr>
-            <tr><th scope="row">Rediffusable sans limite</th><td class="no">Non</td><td class="no">Non</td><td class="col-hl yes">Oui</td></tr>
-            <tr><th scope="row">Reprise si elle ne convient pas</th><td class="no">—</td><td class="no">Non</td><td class="col-hl yes">Oui</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="center reveal note" style="margin-top:1.6rem;">Budgets constatés en France métropolitaine, à titre indicatif</p>
-    </div>
-  </section>
-
   <!-- ═══ OFFRES ═══ -->
   <section class="section">
     <div class="wrap">
@@ -312,6 +251,8 @@ ${P.pricing('link')}
       </div>
     </div>
   </section>
+
+${P.urgency()}
 
   
   <div class="orn-portee-hote" data-orn-portee="temoignages"></div>
@@ -337,6 +278,42 @@ ${P.testimonials()}
   </section>
   <div class="wrap"><hr class="rule-gold"></div>
 
+  <!-- ═══ COMPARATIF ═══ -->
+  <section class="section section-light">
+    <div class="wrap">
+      <div class="center reveal" style="margin-bottom:3rem;">
+        <div class="eyebrow">Sans détour</div>
+        <h2 class="h-xl">Ce que les autres<br>solutions <em>ne font pas.</em></h2>
+        <p class="lead" style="margin-top:1.4rem;">Trois façons d'apporter de la musique à une cérémonie. Voici honnêtement ce que chacune permet.</p>
+      </div>
+${P.scrollHint()}
+      <div class="compare-wrap reveal" tabindex="0" role="region" aria-label="Comparatif des solutions musicales">
+        <table class="compare">
+          <thead>
+            <tr>
+              <th scope="col"><span class="hors-vue">Ce qui est comparé</span></th>
+              <th scope="col" class="col-hl">Melodia Funèbre</th>
+              <th scope="col">Musique du commerce</th>
+              <th scope="col">Musicien sur place</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Écrite pour le défunt</th><td class="col-hl yes">Oui</td><td class="no">Non</td><td class="no">Non</td></tr>
+            <tr><th scope="row">Droits de diffusion à régler</th><td class="col-hl yes">Aucun</td><td>Oui, SACEM</td><td>Oui, SACEM</td></tr>
+            <tr><th scope="row">Délai d'obtention</th><td class="col-hl">24 heures</td><td>Immédiat</td><td>1 à 2 semaines</td></tr>
+            <tr><th scope="row">Budget courant</th><td class="col-hl">149 à 499 €</td><td>0 à 30 €</td><td>400 à 900 €</td></tr>
+            <tr><th scope="row">Conservable par la famille</th><td class="col-hl yes">Oui, à vie</td><td class="no">Sous licence</td><td class="no">Rarement</td></tr>
+            <tr><th scope="row">Rediffusable sans limite</th><td class="col-hl yes">Oui</td><td class="no">Non</td><td class="no">Non</td></tr>
+            <tr><th scope="row">Reprise si elle ne convient pas</th><td class="col-hl yes">Oui</td><td class="no">—</td><td class="no">Non</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="center reveal note" style="margin-top:1.6rem;">Budgets constatés en France métropolitaine, à titre indicatif</p>
+    </div>
+  </section>
+
+${P.chaineQR()}
+
   <!-- ═══ AGENCES ═══ -->
   <section class="section section-light">
     <div class="wrap">
@@ -351,11 +328,34 @@ ${P.testimonials()}
           </div>
         </div>
         <div class="reveal reveal-d1">
-          <div class="grid-2" style="gap:1rem;">
+          <div class="grid-2 chiffres-2" style="gap:1rem;">
             <div class="card"><div class="stat-num" style="font-size:2.4rem;"><span data-count="60" data-suffix="%">60%</span></div><div class="stat-label">Marge agence</div></div>
             <div class="card"><div class="stat-num" style="font-size:2.4rem;"><span data-count="0" data-suffix="€">0€</span></div><div class="stat-label">Investissement</div></div>
             <div class="card"><div class="stat-num" style="font-size:2.4rem;"><span data-count="5" data-suffix="min">5min</span></div><div class="stat-label">Brief famille</div></div>
             <div class="card"><div class="stat-num" style="font-size:2.4rem;">1<sup style="font-size:.9rem;">re</sup></div><div class="stat-label">Composition offerte</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ LE PROBLÈME ═══ -->
+  <section class="section">
+    <div class="wrap">
+      <div class="grid-2" style="gap:4.5rem;align-items:center;">
+        <div class="reveal">
+          <div class="eyebrow">La maison</div>
+          <h2 class="h-xl">Née d'un adieu<br>qui sonnait <em>faux.</em></h2>
+          <p class="lead" style="margin-top:1.8rem;">Aux obsèques, la musique n'a presque jamais connu le défunt. Un Ave Maria pour une grand-mère qui ne chantait qu'en cuisine. Une valse pour un homme qui sifflait dans ses champs. L'hommage le plus intime d'une vie, réduit à une citation empruntée.</p>
+          <p class="lead" style="margin-top:1.2rem;">Melodia Funèbre existe pour corriger cela : composer, pour chaque personne qui s'en va, la chanson qu'elle méritait.</p>
+          <a href="/processus" class="btn btn-outline" style="margin-top:2rem;">Comment nous procédons</a>
+        </div>
+        <div class="reveal reveal-d1">
+          <div class="grid-2 chiffres-2" style="gap:0;">
+            <div class="stat" style="border-right:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);"><div class="stat-num"><span data-count="24" data-suffix="h">24h</span></div><div class="stat-label">De l'entretien à l'œuvre</div></div>
+            <div class="stat" style="border-bottom:1px solid var(--line-soft);"><div class="stat-num"><span data-count="0" data-suffix="€">0€</span></div><div class="stat-label">Droits SACEM</div></div>
+            <div class="stat" style="border-right:1px solid var(--line-soft);"><div class="stat-num"><span data-count="100" data-suffix="%">100%</span></div><div class="stat-label">Œuvre originale</div></div>
+            <div class="stat"><div class="stat-num">∞</div><div class="stat-label">À vous, à vie</div></div>
           </div>
         </div>
       </div>
@@ -414,7 +414,8 @@ ${P.faq(null, true)}
     </div>
   </section>
 
-  
+${P.partage('Melodia Funèbre — une chanson composée pour votre défunt', "Une œuvre originale écrite à partir de ce que vous racontez de lui, livrée en 24 h.")}
+
   <div class="orn-portee-hote" data-orn-portee="final"></div>
   <!-- ═══ APPEL FINAL ═══ -->
   <section class="section section-top" style="padding-bottom:6rem;">

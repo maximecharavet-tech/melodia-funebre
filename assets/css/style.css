@@ -6464,3 +6464,114 @@ a.reg-carte:hover .reg-jouer, a.reg-carte:focus-visible .reg-jouer {
   background: url('/assets/img/papa/fond-voiture-flou-640.jpg') 80% 55% / cover no-repeat;
   background-image: image-set(url('/assets/img/papa/fond-voiture-flou-640.webp') type('image/webp'), url('/assets/img/papa/fond-voiture-flou-640.jpg') type('image/jpeg'));
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   DÉCEMBRE 2026 — LES PETITS ÉCRANS ET LA PAGE DES AGENCES
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Un lien du pied de page plus long que sa colonne élargissait toutes
+   les pages de douze pixels sur un téléphone de 320. */
+.footer-grid > * { min-width: 0; }
+.footer-links a, .footer-links button { overflow-wrap: anywhere; }
+
+/* Les cinq noms de réseaux se touchaient sur un téléphone de 390 :
+   une ligne, sans capitales, à la taille plancher du site. */
+@media (max-width: 760px) {
+  .partage-r i {
+    font-family: var(--ff-b); font-size: 0.8rem; letter-spacing: 0;
+    text-transform: none; white-space: nowrap; max-width: none;
+  }
+}
+
+/* Sous 380 px, les huit repères du film passaient sur « Melodia » et
+   écrasaient le bouton de pause. Le bouton reste, les repères non. */
+.hero-pause { flex: none; }
+@media (max-width: 380px) { .hero-chapitres { display: none; } }
+
+.hero-note-famille a { min-height: 24px; }
+
+/* Quatre chiffres courts tiennent à deux par ligne au téléphone. */
+@media (max-width: 860px) {
+  .grid-2.chiffres-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .grid-4.chiffres-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+}
+
+/* Les quatre maillons du QR : l'icône à gauche, le texte à droite. */
+@media (max-width: 640px) {
+  .chaine-maillon {
+    display: grid; grid-template-columns: 46px minmax(0, 1fr);
+    column-gap: 1.1rem; padding: 1.2rem;
+  }
+  .chaine-ico { grid-row: 1 / span 3; }
+  .chaine-n { margin-top: 0; }
+  .chaine-t { margin: 0.15rem 0 0.35rem; }
+}
+
+/* ─── Les raccourcis de la page des agences ─── */
+.raccourcis-pro { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 2rem; }
+.raccourcis-pro a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.1rem;
+  border: 1px solid var(--line-soft); border-radius: 100px;
+  color: var(--bone); font-size: 0.92rem; text-decoration: none;
+  transition: color var(--t-fast), border-color var(--t-fast);
+}
+.raccourcis-pro a:hover, .raccourcis-pro a:focus-visible { color: var(--or-bright); border-color: var(--line-strong); }
+
+/* ─── Les supports du code : la photo, et la liste à côté ─── */
+.supports-duo { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4rem; align-items: center; }
+.supports-duo .guide-photo { margin: 0; }
+.supports-duo .supports { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 860px) { .supports-duo { grid-template-columns: minmax(0, 1fr); gap: 2.4rem; } }
+@media (max-width: 560px) { .supports-duo .supports { grid-template-columns: minmax(0, 1fr); } }
+
+/* ─── Le kit : huit pièces, puis les autres à la demande ─── */
+.kit-suite { margin-top: 2rem; }
+.kit-suite > summary {
+  display: flex; align-items: center; justify-content: center;
+  width: fit-content; min-height: 48px; margin: 0 auto; padding: 0 1.6rem;
+  border: 1px solid var(--line-strong); border-radius: var(--radius);
+  color: var(--or); font-size: 0.98rem; cursor: pointer; list-style: none;
+}
+.kit-suite > summary::-webkit-details-marker { display: none; }
+.kit-suite > summary:hover { border-color: var(--or); color: var(--or-bright); }
+.kit-suite-fermer, .kit-suite[open] .kit-suite-ouvrir { display: none; }
+.kit-suite[open] .kit-suite-fermer { display: inline; }
+.kit-suite .kit { margin-top: 2rem; }
+/* Au téléphone, le kit se feuillette de côté. La pièce suivante dépasse
+   du bord : c'est elle qui dit qu'on peut glisser. */
+@media (max-width: 700px) {
+  .kit-choix, .kit-suite .kit {
+    display: flex; gap: 1rem; overflow-x: auto; scroll-snap-type: x proximity;
+    margin-inline: calc(-1 * var(--pad)); padding: 0 var(--pad) 1rem;
+    scroll-padding-inline: var(--pad);
+  }
+  .kit-choix > .kit-piece, .kit-suite .kit > .kit-piece { flex: 0 0 78%; scroll-snap-align: start; }
+}
+
+/* L'accroche des agences se cassait en quatre lignes sur grand écran. */
+@media (min-width: 861px) { .a-rosace .lead-fort { max-width: 40rem; } }
+
+/* Les quatre étapes de la famille : en colonne au téléphone, côte à
+   côte sur grand écran, où la moitié droite restait vide. */
+@media (min-width: 1000px) {
+  .parcours { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem; }
+  .parcours::before { left: 0; right: 0; top: 22px; bottom: auto; width: auto; height: 1px; }
+  .parcours-e { padding-left: 0; padding-top: 4.2rem; }
+}
+
+.steps + .guide-photo { margin-top: 3.4rem; }
+.calc-out + .note { margin-top: 1.4rem; }
+@media (max-width: 700px) { .kit-choix, .kit-suite .kit { align-items: flex-start; } }
+
+/* Au téléphone, le comparatif tient à trois colonnes et demie : le nom
+   du critère et la colonne Melodia sont visibles sans glisser. */
+@media (max-width: 560px) {
+  .compare { min-width: 560px; }
+  .compare th, .compare td { padding: 0.8rem 0.6rem; }
+}
+.lien-brochure {
+  display: inline-flex; align-items: center; min-height: 24px;
+  color: var(--or-bright); text-decoration: underline; text-underline-offset: 0.3em;
+}

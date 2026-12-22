@@ -55,7 +55,7 @@ const ETAPES = [
 
 const FAQ = [
   ['Comment sommes-nous rémunérés, exactement ?',
-   'Vous conservez 60 % du montant payé par la famille. Sur une offre Prestige à 299 €, votre agence garde 179,40 € et nous reverse 119,60 €. Règlement mensuel, sur facture récapitulative.'],
+   'Vous conservez 60 % du montant payé par la famille. Sur une offre Prestige à 299 €, votre agence garde 179 € et nous reverse 120 €. Règlement mensuel, sur facture récapitulative.'],
   ['Devons-nous avancer de l’argent ou acheter un stock ?',
    'Non. Aucun investissement, aucun stock, aucun abonnement, aucun minimum. Vous ne payez que sur les hommages effectivement commandés par vos familles.'],
   ['Qui parle à la famille ?',
@@ -135,7 +135,7 @@ function ouverture() {
           <h3>Ce que vous pouvez offrir</h3>
           <p style="margin-top:3mm;">Une chanson écrite pour ce défunt-là, à partir de ce que
           sa famille raconte de lui. Son prénom, son métier, ses manies. Pas un
-          morceau piocher dans un catalogue : une œuvre qui n’existait pas avant
+          morceau pioché dans un catalogue : une œuvre qui n’existait pas avant
           lui et qui restera après vous.</p>
         </div>
       </div>
@@ -190,7 +190,7 @@ function gains() {
 
 function calcul(offres) {
   const prestige = offres.find(o => /prestige/i.test(o.name)) || { price: 299 };
-  const marge = Math.round(prestige.price * 0.6 * 100) / 100;
+  const marge = Math.floor(prestige.price * 0.6); /* à l'euro, partout */
   const lignes = [30, 60, 120, 240].map(obseques => {
     const prises = Math.round(obseques * 0.25);
     return [obseques, prises, Math.round(prises * marge), Math.round(prises * marge * 12 / 12)];

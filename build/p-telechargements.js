@@ -144,7 +144,7 @@ module.exports = {
   .tl-atouts{grid-template-columns:1fr}
   .tl-atout{padding:1.4rem .2rem}
   .tl-pages{height:330px}
-  .tl-pages img{width:180px}
+  .tl-pages img{width:min(180px,50vw)}
   .tl-pages img:nth-child(2){left:60px}
   .tl-pages img:nth-child(3){left:125px}
   .tl-boutons .btn{width:100%;justify-content:center}
@@ -196,7 +196,7 @@ module.exports = {
         <div class="eyebrow">L'application</div>
         <h2 class="h-xl">Une vie, une <em>chanson.</em></h2>
       </div>
-      <div class="tl-galerie">
+      <div class="tl-galerie" tabindex="0" role="region" aria-label="Aperçus de l'application">
 ${ecran('tablette-1-personne', "Écran de l'étape 1, la personne : prénom, surnom, accord des paroles", '<b>La personne</b>Prénom, surnom, prononciation')}
 ${ecran('tablette-2-vie', "Écran de l'étape 2, sa vie : métier, traits de caractère, anecdote", '<b>Sa vie</b>Traits, habitudes, anecdotes')}
 ${ecran('tablette-3-musique', "Écran de l'étape 3, la musique : style, voix, instruments", '<b>La musique</b>Style, voix, instruments')}

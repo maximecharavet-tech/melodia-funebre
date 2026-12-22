@@ -36,9 +36,12 @@ function scrollHint() {
 }
 
 function faq(items, hydratable) {
+  /* Un « ? » seul en début de ligne : l'espace qui le précède doit être
+     insécable, comme l'exige la typographie française. */
+  const fin = (t) => esc(t).replace(/ ([?!:;»€%])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
   const contenu = (items || FAQ).map(f => `      <div class="faq-item">
-        <button class="faq-q" type="button">${esc(f.q)}</button>
-        <div class="faq-a"><div class="faq-a-inner">${esc(f.a)}</div></div>
+        <button class="faq-q" type="button">${fin(f.q)}</button>
+        <div class="faq-a"><div class="faq-a-inner">${fin(f.a)}</div></div>
       </div>`).join('\n');
   /* Un identifiant permet à la couche de contenu de remplacer la liste */
   return hydratable ? `      <div id="faq-list">\n${contenu}\n      </div>` : contenu;
