@@ -10,7 +10,7 @@ const eur = n => String(n).replace('.', ',') + ' €';
 function html(d) {
   const offres = d.offres;
   const opt = id => d.options.find(o => o.id === id) || {};
-  const part = n => (Math.round(n * 0.6 * 100) / 100).toFixed(2);
+  const part = n => String(Math.floor(n * 0.6));
 
   const couv = `<section class="page">
     <img class="plein" style="object-position:50% 30%" src="${img('plaque-qr.jpg')}" alt="Plaque funéraire gravée d’un QR code, entourée de fleurs et d’une bougie">
@@ -68,7 +68,7 @@ function html(d) {
 
   const lignes = offres.map(o => `<tr><td style="padding:3.4mm 0;"><span class="surtitre" style="color:#c9a84c;">${esc(o.name)}</span><p style="font-size:8.6pt;line-height:1.5;margin-top:1mm;">${esc(o.desc)}</p></td>
       <td class="chiffre" style="text-align:right;font-family:var(--ff-d);font-size:20pt;color:#f4f1ea;">${eur(o.price)}</td>
-      <td class="chiffre" style="text-align:right;font-family:var(--ff-d);font-size:20pt;color:#c9a84c;">${eur(part(o.price).replace('.', ','))}</td></tr>`).join('');
+      <td class="chiffre" style="text-align:right;font-family:var(--ff-d);font-size:20pt;color:#c9a84c;">${eur(part(o.price))}</td></tr>`).join('');
   const options = ['plaque', 'longue', 'rares', 'langue', 'urgence'].map(opt).filter(o => o.id);
   const p4 = `<section class="page"><div class="cadre"></div><div class="dedans">
     <div class="tete"><p class="surtitre">Formules et options</p><p class="surtitre sourd">04</p></div><div class="filet-or"></div>

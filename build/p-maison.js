@@ -32,7 +32,7 @@ const P = require('./parts.js');
    son vivant », la reprise des conditions de vente. Une promesse qui
    n'existe qu'ici serait une promesse de circonstance. */
 const HUMAIN = [
-  ['Quelqu’un décroche',
+  ['Quelqu’un vous rappelle',
    'Une demande de rappel est reprise par une personne de la maison, pas par un serveur vocal. Quand les obsèques sont dans trois jours, c’est la seule chose qui compte.'],
   ['Quelqu’un écoute l’œuvre en entier',
    'Avant chaque envoi, l’hommage est écouté du début à la fin par la maison. Ce contrôle n’est jamais sauté, même dans l’urgence — c’est écrit noir sur blanc dans notre processus.'],
@@ -58,7 +58,7 @@ module.exports = {
       <h1 class="h-xl reveal in reveal-d1" style="margin-top:.8rem;">Derrière les outils,<br><em>des gens.</em></h1>
       <p class="lead reveal in reveal-d2" style="margin-top:1.4rem;max-width:64ch;">
         Melodia Funèbre est une maison française de composition. Derrière chaque
-        hommage, il y a des personnes, et un téléphone qui sonne.
+        hommage, il y a des personnes qui lisent, écoutent et répondent.
         Cette page est là pour que vous puissiez nous parler avant de nous confier
         quoi que ce soit.
       </p>
@@ -76,7 +76,7 @@ module.exports = {
     <div class="wrap wrap-tight">
       <div class="reveal">
         <div class="eyebrow">Ce qu’aucun outil ne fait</div>
-        <h2 class="h-xl" style="margin-top:.8rem;">La machine ne décroche pas<br><em>le téléphone.</em></h2>
+        <h2 class="h-xl" style="margin-top:.8rem;">La machine ne vous<br><em>rappelle pas.</em></h2>
         <span class="filet-or" data-filet aria-hidden="true"></span>
         <p class="lead" style="margin-top:1.4rem;">
           Nous n’allons pas vous raconter que tout se fait à la plume et à la guitare :
@@ -242,7 +242,7 @@ ${MAISONS.map((m, i) => `        <div class="maison-carte reveal reveal-d${(i % 
     <div class="wrap wrap-tight">
       <div class="reveal center">
         <div class="eyebrow">Nous rencontrer</div>
-        <h2 class="h-xl">Ne nous croyez pas sur parole.<br><em>Appelez.</em></h2>
+        <h2 class="h-xl">Ne nous croyez pas sur parole.<br><em>Écrivez-nous.</em></h2>
         <span class="filet-or" data-filet="centre" aria-hidden="true"></span>
         <p class="lead" style="margin:1.4rem auto 0;max-width:60ch;">
           Une page peut écrire n’importe quoi, et une image ne prouve plus grand-chose
@@ -257,7 +257,7 @@ ${MAISONS.map((m, i) => `        <div class="maison-carte reveal reveal-d${(i % 
         <li><b>Des œuvres qu’on peut écouter en entier.</b> Il y en a {{HOMMAGES}}, chacune avec le récit de la personne pour qui elle a été écrite. <a href="/demos">Ils sont là</a>, sans formulaire à remplir et sans adresse à donner.</li>
         <li><b>Un accompagnement écrit dans l’offre.</b> L’offre Mémorial comprend l’accompagnement du fondateur lui-même — <a href="/offres">c’est inscrit dans nos tarifs</a>, pas dans une promesse commerciale.</li>
       </ul>
-      <p class="reveal" style="margin:1.8rem auto 0;max-width:58ch;text-align:center;color:var(--ivory-dim);">
+      <p class="reveal" style="margin:1.8rem auto 0;max-width:58ch;text-align:center;color:var(--bone);">
         Et si vous préférez un visage à une voix, dites-le en demandant le rappel :
         nous nous arrangerons.
       </p>

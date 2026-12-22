@@ -781,7 +781,7 @@
       '<button type="button" class="cat-filtre" data-filtre="">Tout <span>' + OEUVRES.length + '</span></button>' +
       styles.map(function (s) {
         return '<button type="button" class="cat-filtre" data-filtre="' + esc(s) + '">' +
-          esc(s) + ' <span>' + compte(s) + '</span></button>';
+          esc(s) + (compte(s) > 1 ? ' <span>' + compte(s) + '</span>' : '') + '</button>';
       }).join('');
     Array.prototype.forEach.call(hoteFiltres.querySelectorAll('[data-filtre]'), function (b) {
       b.addEventListener('click', function () { filtrer(b.getAttribute('data-filtre')); });

@@ -2,81 +2,73 @@ const { ICON, MAIL } = require('./gen.js');
 const P = require('./parts.js');
 const { FAQ } = require('./data.js');
 
+/* Le formulaire est la page : il se voit dès l'ouverture, sans défiler.
+   Il part chez Julie (api/lead.js, type « contact »). Aucun numéro n'est
+   affiché tant que la maison n'en publie pas : la page n'invite donc pas
+   à appeler, elle propose d'être rappelé. */
+const OBJETS = [
+  ['Commander un hommage', 'Un hommage'],
+  ['Devenir agence partenaire', 'Un partenariat'],
+  ['Question sur une commande en cours', 'Ma commande'],
+  ['Autre', 'Autre chose']
+];
+
 module.exports = {
   file: 'contact.html',
-  title: 'Nous contacter — rappel sous 2 h ouvrées | Melodia Funèbre',
-  desc: "Demandez à être rappelé par Melodia Funèbre, ou écrivez-nous. Urgences traitées sept jours sur sept, réponse sous deux heures ouvrées.",
+  title: 'Nous contacter — réponse sous 2 h ouvrées | Melodia Funèbre',
+  desc: "Écrivez à Melodia Funèbre : une personne de la maison lit votre message et vous répond sous deux heures ouvrées. Cérémonies imminentes traitées en priorité.",
   jsonld: [P.jsonldFil('Nous joindre', '/contact')],
+  scripts: ['assets/js/contact.js'],
   body: `
-  <section class="section" style="padding-top:9rem;padding-bottom:0;">
-    <div class="wrap">
-      <div class="eyebrow reveal in">Nous joindre</div>
-      <h1 class="h-hero reveal in reveal-d1">Nous décrochons<br><em>nous-mêmes.</em></h1>
-      <p class="lead reveal in reveal-d2" style="margin-top:1.8rem;">Pas de standard, pas de formulaire sans réponse. Vous parlez au fondateur, du premier appel à la livraison de l'œuvre.</p>
-    </div>
-  </section>
+  <section class="page-head contact-tete">
+    <div class="wrap contact-duo">
+      <div class="contact-mots">
+        <div class="eyebrow reveal in">Nous écrire</div>
+        <h1 class="h-hero reveal in reveal-d1">Écrivez-nous.<br><em>Quelqu'un vous répond.</em></h1>
+        <p class="lead reveal in reveal-d2">Pas de robot, pas de standard. Votre message arrive directement chez une personne de la maison, qui le lit et vous répond elle-même.</p>
+        <ul class="contact-gages reveal in reveal-d3">
+          <li>${ICON.clock}<span><b>Réponse sous deux heures ouvrées</b>Les cérémonies imminentes passent en premier, sept jours sur sept.</span></li>
+          <li>${ICON.shield}<span><b>Rien à préparer</b>Quelques mots suffisent. Nous vous poserons les bonnes questions.</span></li>
+          <li>${ICON.phone}<span><b>Vous préférez parler ?</b><button type="button" class="lien-or" data-rappel>Laissez votre numéro, nous vous rappelons</button></span></li>
+        </ul>
+      </div>
 
-${P.partage('Melodia Funèbre', "Une chanson originale composée pour votre défunt.")}
-${P.urgency()}
-
-  <section class="section section-tight">
-    <div class="wrap">
-      <div class="grid-3">
-        <div class="card card-gold card-lift reveal">
-          <div class="card-icon">${ICON.phone}</div>
-          <h2 class="h-lg">Être rappelé</h2>
-          <p>Le plus rapide, et de loin. Vous laissez vos coordonnées, nous rappelons — sept jours sur sept pour les urgences funéraires.</p>
-          <button type="button" class="btn btn-gold btn-block" style="margin-top:1.4rem;" data-rappel>Être rappelé</button>
-          <div class="mono" style="margin-top:1rem;text-align:center;">Rappel sous 2 h ouvrées · Urgences 7 j/7</div>
+      <div class="contact-carte">
+        <form id="ct-form" data-mail="${MAIL}" novalidate>
+          <fieldset class="ct-choix">
+            <legend class="field-label">Votre message concerne</legend>
+            <div class="ct-puces">
+${OBJETS.map(([v, l], i) => `              <label><input type="radio" name="objet" value="${v}"${i ? '' : ' checked'}><span>${l}</span></label>`).join('\n')}
+            </div>
+          </fieldset>
+          <div class="field"><label class="field-label" for="ct-name">Votre nom</label><input class="field-input" id="ct-name" name="nom" autocomplete="name" required aria-describedby="ct-name-err"><div class="field-err" id="ct-name-err"></div></div>
+          <div class="field-row">
+            <div class="field"><label class="field-label" for="ct-email">Votre email</label><input class="field-input" id="ct-email" name="email" type="email" inputmode="email" autocomplete="email" required aria-describedby="ct-email-err"><div class="field-err" id="ct-email-err"></div></div>
+            <div class="field"><label class="field-label" for="ct-tel">Téléphone <i>facultatif</i></label><input class="field-input" id="ct-tel" name="tel" type="tel" inputmode="tel" autocomplete="tel"></div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="ct-msg-txt">Votre message</label>
+            <textarea class="field-area" id="ct-msg-txt" name="message" rows="4" required aria-describedby="ct-msg-txt-err" placeholder="De qui s'agit-il, et quand a lieu la cérémonie ?"></textarea>
+            <div class="field-err" id="ct-msg-txt-err"></div>
+          </div>
+          <label class="ct-urgent"><input type="checkbox" id="ct-urgent" name="urgent"><span>La cérémonie a lieu dans moins de 72 heures</span></label>
+          <div class="ct-piege" aria-hidden="true"><label for="ct-site">Ne pas remplir</label><input id="ct-site" name="site_web" tabindex="-1" autocomplete="off"></div>
+          <div class="form-msg" id="ct-msg" role="alert"></div>
+          <button class="btn btn-gold btn-lg btn-block" type="submit" id="ct-send">Envoyer mon message</button>
+          <p class="note-inline">Vos coordonnées servent uniquement à vous répondre. <a href="/confidentialite">Confidentialité</a></p>
+        </form>
+        <div class="ct-ok" id="ct-ok" tabindex="-1" hidden>
+          <span class="ct-ok-rond">${ICON.check}</span>
+          <h2 class="h-xl">Votre message<br><em>est arrivé.</em></h2>
+          <p>Nous vous répondons sous deux heures ouvrées à <b id="ct-ok-email"></b>. Un accusé de réception vient de partir à cette adresse.</p>
+          <a href="/demos" class="btn btn-outline">Écouter un hommage en attendant</a>
         </div>
-        <div class="card card-lift reveal">
-          <div class="card-icon">${ICON.pen}</div>
-          <h2 class="h-lg">Par email</h2>
-          <p>Pour les demandes détaillées, les devis d'agence ou l'envoi de documents.</p>
-          <a href="mailto:${MAIL}" class="btn btn-outline btn-block" style="margin-top:1.4rem;">Écrire un email</a>
-          <div class="mono" style="margin-top:1rem;text-align:center;">Réponse sous 2 h ouvrées</div>
-        </div>
-        <div class="card card-lift reveal">
-          <div class="card-icon">${ICON.users}</div>
-          <h2 class="h-lg">Vous êtes une agence</h2>
-          <p>Pompes funèbres : découvrez les conditions du partenariat et simulez vos revenus.</p>
-          <a href="/professionnels" class="btn btn-outline btn-block" style="margin-top:1.4rem;">Pour les professionnels</a>
-          <div class="mono" style="margin-top:1rem;text-align:center;">60 % de marge · 0 € d'investissement</div>
-        </div>
+        <noscript><p class="note-inline">Sans JavaScript, écrivez-nous à <a href="mailto:${MAIL}">${MAIL}</a>.</p></noscript>
       </div>
     </div>
   </section>
 
-  <!-- ═══ FORMULAIRE ═══ -->
   <section class="section section-light">
-    <div class="wrap-tight">
-      <div class="center reveal" style="margin-bottom:2.5rem;">
-        <div class="eyebrow">Nous écrire</div>
-        <h2 class="h-xl">Dites-nous <em>où vous en êtes.</em></h2>
-        <p class="lead" style="margin-top:1.2rem;">Si la cérémonie est imminente, appelez plutôt : nous répondons immédiatement.</p>
-      </div>
-      <div class="card reveal">
-        <div class="form-msg" id="ct-msg"></div>
-        <div class="field-row">
-          <div class="field"><label class="field-label" for="ct-name">Votre nom *</label><input class="field-input" id="ct-name" placeholder="Prénom Nom" autocomplete="name"><div class="field-err"></div></div>
-          <div class="field"><label class="field-label" for="ct-email">Votre email *</label><input class="field-input" id="ct-email" type="email" placeholder="vous@email.fr" autocomplete="email"><div class="field-err"></div></div>
-        </div>
-        <div class="field-row">
-          <div class="field"><label class="field-label" for="ct-tel">Téléphone</label><input class="field-input" id="ct-tel" type="tel" placeholder="06 12 34 56 78" autocomplete="tel"></div>
-          <div class="field"><label class="field-label" for="ct-sujet">Votre demande</label><select class="field-select" id="ct-sujet"><option>Commander un hommage</option><option>Cérémonie imminente — urgence</option><option>Devenir agence partenaire</option><option>Question sur une commande en cours</option><option>Autre</option></select></div>
-        </div>
-        <div class="field">
-          <label class="field-label" for="ct-msg-txt">Votre message *</label>
-          <textarea class="field-area" id="ct-msg-txt" placeholder="Dites-nous en quelques lignes de qui il s'agit et quand a lieu la cérémonie."></textarea>
-          <div class="field-err"></div>
-        </div>
-        <button class="btn btn-gold btn-block" type="button" id="ct-send">Envoyer le message</button>
-        <p class="note-inline">Ce bouton ouvre votre logiciel de messagerie avec le message pré-rempli. Vous pouvez aussi écrire directement à <a href="mailto:${MAIL}">${MAIL}</a>.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
     <div class="wrap-tight">
       <div class="center reveal" style="margin-bottom:2.5rem;">
         <div class="eyebrow">Réponses rapides</div>
@@ -85,56 +77,19 @@ ${P.urgency()}
       <div class="reveal">
 ${P.faq([FAQ[0], FAQ[1], FAQ[3], FAQ[6]])}
       </div>
-${P.afficheCampagne('duo-au-piano',
-  'Un pianiste et une chanteuse interpr\u00e9tant ensemble, au bord de l\u2019eau, devant un escalier de pierre',
-  'Au bout d\u2019un formulaire de contact, il y a deux personnes qui jouent. C\u2019est ce que vous commandez.')}
     </div>
   </section>
 
-  <section class="section section-top" style="padding-bottom:6rem;">
-    <div class="wrap center reveal">
-      <h2 class="h-xl">Le temps <em>presse ?</em></h2>
-      <p class="lead" style="margin:1.6rem auto 2.4rem;">Un appel de trois minutes, et la composition peut démarrer aujourd'hui.</p>
-      <div class="hero-actions">
-        <button type="button" class="btn btn-gold btn-lg" data-rappel>${ICON.phone} Être rappelé</button>
-        <a href="/offres" class="btn btn-outline btn-lg">Commander en ligne</a>
+  <section class="section">
+    <div class="wrap">
+      <div class="contact-pro reveal">
+        <div>
+          <div class="eyebrow">Pompes funèbres</div>
+          <h2 class="h-xl">Vous dirigez <em>une agence ?</em></h2>
+          <p class="lead" style="margin-top:1rem;">Les conditions du partenariat, vos revenus estimés et la brochure sont sur une page faite pour vous.</p>
+        </div>
+        <a href="/professionnels" class="btn btn-gold btn-lg">Voir la page professionnels</a>
       </div>
     </div>
-  </section>`,
-  inline: `<script>
-/* Le formulaire compose un email pré-rempli : aucun serveur à maintenir,
-   et le message part depuis la messagerie du visiteur (traçable pour lui). */
-(function () {
-  var btn = document.getElementById('ct-send');
-  if (!btn) return;
-  var val = function (id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; };
-  btn.addEventListener('click', function () {
-    var msg = document.getElementById('ct-msg');
-    var name = val('ct-name'), email = val('ct-email'), texte = val('ct-msg-txt');
-    var manque = [];
-    if (!name) manque.push('ct-name');
-    if (!/^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$/i.test(email)) manque.push('ct-email');
-    if (!texte) manque.push('ct-msg-txt');
-    document.querySelectorAll('.invalid').forEach(function (e) { e.classList.remove('invalid'); });
-    if (manque.length) {
-      manque.forEach(function (id) { document.getElementById(id).classList.add('invalid'); });
-      msg.className = 'form-msg err';
-      msg.textContent = 'Merci de renseigner votre nom, un email valide et votre message.';
-      return;
-    }
-    var corps = [
-      'Nom : ' + name,
-      'Email : ' + email,
-      'Téléphone : ' + (val('ct-tel') || 'non communiqué'),
-      'Demande : ' + val('ct-sujet'),
-      '', texte
-    ].join('\\n');
-    window.location.href = 'mailto:${MAIL}'
-      + '?subject=' + encodeURIComponent('[Site] ' + val('ct-sujet') + ' — ' + name)
-      + '&body=' + encodeURIComponent(corps);
-    msg.className = 'form-msg ok';
-    msg.textContent = 'Votre logiciel de messagerie va s\\'ouvrir. Si rien ne se passe, écrivez-nous à ${MAIL}.';
-  });
-})();
-</script>`
+  </section>`
 };

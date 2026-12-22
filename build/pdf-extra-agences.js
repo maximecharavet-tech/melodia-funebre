@@ -8,7 +8,7 @@ const eur = n => String(n).replace('.', ',') + ' €';
 function html(d) {
   const offres = d.offres;
   const prestige = offres.find(o => o.id === 'prestige') || { price: 299 };
-  const net = Math.round(prestige.price * 0.6 * 100) / 100;
+  const net = Math.floor(prestige.price * 0.6);
 
   const couv = `<section class="page">
     <img class="plein" src="${img('visuel-colombe-vitrail.jpg')}" alt="Colombe, lys et bougies en vitrail — Melodia Funèbre">
@@ -78,7 +78,7 @@ function html(d) {
     </div>
     <div class="carte2" style="margin-top:10mm;display:flex;gap:8mm;align-items:center;border-left:.6mm solid #c9a84c;">
       <div style="font-family:var(--ff-d);font-size:44pt;color:#c9a84c;line-height:1;" class="chiffre">60&nbsp;%</div>
-      <p style="font-size:9.6pt;">du montant payé par la famille reste à l’agence : <strong class="ivoire">${eur(net.toFixed(2))}</strong> sur une offre Prestige à ${eur(prestige.price)}. Aucun investissement, aucun stock, aucun minimum, aucun engagement de durée.</p>
+      <p style="font-size:9.6pt;">du montant payé par la famille reste à l’agence : <strong class="ivoire">${eur(net)}</strong> sur une offre Prestige à ${eur(prestige.price)}. Aucun investissement, aucun stock, aucun minimum, aucun engagement de durée.</p>
     </div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin-top:8mm;">
       ${offres.map(o => `<div class="carte2" style="text-align:center;padding:5mm 3mm;"><p class="surtitre" style="color:#c9a84c;">${esc(o.name)}</p><div class="chiffre" style="font-family:var(--ff-d);font-size:26pt;color:#f4f1ea;margin-top:2mm;">${eur(o.price)}</div></div>`).join('')}

@@ -101,7 +101,7 @@ const MENU = [
       ['/musique-cremation', 'La musique en crémation'],
       ['/musique-sacem-obseques', 'Droits d’auteur et obsèques'],
       ['/rites', 'L’hommage selon le rite']] }],
-    vedette: { href: '/demos', sur: 'À écouter', titre: 'Le roi de la route', texte: 'Bernard, 69 ans, chauffeur routier. Personne n’attendait du funk.' } },
+    vedette: { href: '/ecouter/le-roi-de-la-route', sur: 'À écouter', titre: 'Le roi de la route', texte: 'Bernard, 69 ans, chauffeur routier. Personne n’attendait du funk.' } },
   { id: 'pros', label: 'Professionnels', colonnes: [
     { titre: 'Pompes funèbres', liens: [
       ['/professionnels', 'La solution pour votre agence', '60 % reversés, aucun investissement'],
@@ -120,7 +120,8 @@ const MENU = [
       ['/hyper-ai-engine', 'Hyper A.I Engine', 'Ce qui compose avec nous'],
       ['/application', 'L’application', 'Melodia dans votre poche'],
       ['/#faq', 'Questions fréquentes'],
-      ['/contact', 'Nous écrire']] }] }
+      ['/contact', 'Nous écrire']] }] },
+  { href: '/contact', label: 'Contact' }
 ];
 
 /* Les pages piliers et les pages de situation, dans le pied de chaque
@@ -164,6 +165,7 @@ function megaPanneau(g) {
 }
 
 const ICON = {
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3l7 3v6c0 4.2-2.9 7.8-7 9-4.1-1.2-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
   note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>',
@@ -369,8 +371,8 @@ ${links}
 ${mlinks}
   <a href="/compte" class="nm-direct">Mon compte</a>
   <div class="nav-mobile-cta">
-    <a href="/professionnels#partenariat" class="btn btn-gold">Devenir partenaire</a>
-    <a href="/offres" class="btn btn-outline">Commander un hommage</a>
+    <a href="/offres" class="btn btn-gold">Commander un hommage</a>
+    <a href="/professionnels#partenariat" class="btn btn-outline">Devenir partenaire</a>
   </div>
 </nav>`;
 }
@@ -423,7 +425,7 @@ function footer() {
       <div>
         <h2>Contact</h2>
         <ul class="footer-links">
-          <li><a href="mailto:${MAIL}">${MAIL}</a></li>
+          <li><a href="mailto:${MAIL}">${MAIL.replace('@', '@<wbr>')}</a></li>
           <li><button type="button" class="lien-rappel" data-rappel>Être rappelé</button></li>
           <li><a href="/contact">Nous écrire</a></li>
           <li><a href="/application">L'application</a></li>
@@ -445,8 +447,10 @@ function footer() {
       </div>
     </div>
     <nav class="footer-index" aria-label="Tous nos guides sur la chanson d’hommage">
-      <h2>La chanson d’hommage, question par question</h2>
+      <details>
+      <summary>La chanson d’hommage, question par question</summary>
       <ul>${GUIDES_CHANSON.map(([h, t]) => `<li><a href="${h}">${t}</a></li>`).join('')}</ul>
+      </details>
     </nav>
     <div class="footer-bottom">
       <span>© <span data-year>2026</span> Melodia Funèbre — Tous droits réservés</span>
@@ -476,10 +480,13 @@ function footer() {
 </footer>`;
 }
 
-function stickyCta() {
-  return `<div class="sticky-cta">
+function stickyCta(fichier) {
+  /* « Commander » n'a pas de sens pour un directeur d'agence : sur sa
+     page, le geste attendu est la demande de partenariat. */
+  const pro = /^professionnels\./.test(fichier || '');
+  return `<div class="sticky-cta" role="region" aria-label="Commander ou être rappelé">
   <button type="button" class="btn btn-outline" data-rappel>${ICON.phone} Être rappelé</button>
-  <a href="/offres" class="btn btn-gold">Commander</a>
+  ${pro ? '<a href="#partenariat" class="btn btn-gold">Partenariat</a>' : `<a href="${/^offres\./.test(fichier || '') ? '#commander' : '/offres'}" class="btn btn-gold">Commander</a>`}
 </div>`;
 }
 
@@ -489,7 +496,7 @@ function stickyCta() {
    Discret et unique : deux boutons flottants concurrents se neutralisent
    l'un l'autre. Il ne s'affiche pas sur la page qui lui est destinée. */
 function boutonPro(fichier) {
-  if (/^(professionnels|compte|espace|404)\./.test(fichier || '')) return '';
+  if (/^(professionnels|contact|compte|espace|404)\./.test(fichier || '')) return '';
   /* Ce raccourci flotte au-dessus de la page, hors de l'en-tête comme
      du pied : sans repère propre, un lecteur d'écran qui parcourt la
      page par ses régions ne le rencontre jamais — il n'appartient à
@@ -605,14 +612,14 @@ function page(p) {
 <head>
 ${head(p)}
 </head>
-<body>
+<body class="site">
 ${p.intro ? intro() + '\n' : ''}${nav(/hero-video/.test(p.body || ''))}
 <main id="main">
-${p.body}
+${require('./tetes.js').habiller(p.file, p.body)}
 </main>
 <div class="orn-portee-hote orn-portee-pied" data-orn-portee="${(p.file || 'page').replace(/\.html$/, '')}"></div>
 ${footer()}
-${p.sticky === false ? '' : stickyCta() + '\n'}${boutonPro(p.file || '')}
+${p.sticky === false ? '' : stickyCta(p.file) + '\n'}${boutonPro(p.file || '')}
 ${scripts.map(s => `<script src="${versionne(s)}"></script>`).join('\n')}
 ${p.inline || ''}
 <!-- Mesure d'audience Vercel : sans cookie, activable depuis le tableau de bord.

@@ -124,12 +124,15 @@
        visiteur restait vingt secondes devant un écran d'attente. Le
        film dure quinze secondes ; le site vaut mieux que quinze
        secondes d'attente. On en montre le début, et l'on entre. */
-    var PLAFOND = REDUCED ? 3500 : 7500;
+    /* Sur téléphone, la plupart des visiteurs arrivent d'un lien Instagram :
+       sept secondes et demie de seuil, c'est le moment où ils repartent. */
+    var ETROIT = window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
+    var PLAFOND = REDUCED ? 2500 : (ETROIT ? 4200 : 5500);
     var depart = Date.now();
     function reste(mini) {
       return Math.max(mini || 0, PLAFOND - (Date.now() - depart));
     }
-    var attente = REDUCED ? 3500 : 5200;
+    var attente = Math.min(PLAFOND, 5200);
     var film = $('.intro-video', intro);
     var bouton_son = $('.intro-son', intro);
     var reseau = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -325,6 +328,7 @@
   if (burger && mob) {
     var setMenu = function (open) {
       mob.classList.toggle('open', open);
+      document.body.classList.toggle('menu-ouvert', open);
       burger.setAttribute('aria-expanded', open ? 'true' : 'false');
       document.body.style.overflow = open ? 'hidden' : '';
     };
@@ -490,11 +494,16 @@
   if (sticky) {
     document.body.classList.add('has-sticky-cta');
     var footer = $('.footer');
+    /* Pendant la commande, « Commander » n'a plus rien à proposer. */
+    var tunnel = document.getElementById('commander');
     var onCta = function () {
       var past = window.scrollY > 620;
       /* On l'escamote au-dessus du pied de page pour ne pas masquer les mentions */
       var nearFoot = footer && footer.getBoundingClientRect().top < window.innerHeight - 40;
-      sticky.classList.toggle('show', past && !nearFoot);
+      var r = tunnel && tunnel.getBoundingClientRect();
+      var enCommande = r && r.top < window.innerHeight * 0.7 && r.bottom > window.innerHeight * 0.3;
+      sticky.classList.toggle('show', past && !nearFoot && !enCommande);
+      document.body.classList.toggle('en-commande', !!enCommande);
     };
     onCta();
     window.addEventListener('scroll', onCta, { passive: true });
@@ -610,7 +619,9 @@
       /* Hypothèse affichée : environ une famille sur quatre retient l'hommage */
       var taux = 0.25;
       var ventes = Math.round(vol * taux);
-      var moisNet = Math.round(ventes * price * MARGE);
+      /* À l'euro par hommage, comme partout ailleurs sur le site et la
+         brochure : 5 × 179 €, et non 5 × 179,40 €. */
+      var moisNet = ventes * Math.floor(price * MARGE);
       $('#calc-volume-val', calc).textContent = vol + ' obsèques / mois';
       $('#calc-price-val', calc).textContent = euro(price);
       $('#calc-out-ventes', calc).textContent = ventes;

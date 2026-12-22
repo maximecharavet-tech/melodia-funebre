@@ -12,7 +12,6 @@ const OFFERS = [
 
 const TESTIS = [
   { t: "Quand la chanson de papa a commencé, toute la salle s'est mise à sourire à travers les larmes. Personne ne s'y attendait. C'était lui, c'était exactement lui.", w: 'Claire B. — fille de Maurice, Nantes' },
-  { t: "En trente ans de métier, je n'avais jamais vu une famille redemander la musique trois fois après la cérémonie. Depuis, je le propose à chaque premier rendez-vous.", w: "Directeur d'agence de pompes funèbres — Lyon" },
   { t: "Le jardin, le jasmin, ses mains dans la terre : tout y était. Nous l'avons fait écouter à ses arrière-petits-enfants. Nous la gardons comme un trésor de famille.", w: 'Famille de Monique — Avignon' },
   { t: "J'ai appelé un mardi soir, la cérémonie était le jeudi matin. La chanson est arrivée le mercredi à midi. Je ne sais toujours pas comment ils ont fait.", w: 'Thomas R. — fils de Sergio, Marseille' }
 ];
