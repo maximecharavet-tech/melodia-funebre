@@ -26,7 +26,7 @@ La famille de la personne disparue répond chez elle, sur son téléphone, une q
 
 ## Tester
 
-Parcours de bout en bout contre les vraies routes sur un dépôt en mémoire (aucun réseau, aucune base) : saisie, hors ligne puis retour du réseau, reprise, deux appareils, lien révoqué, démonstration, réouverture hors ligne, anciens formats de lien, réponse refusée, dossier commandé, texte à 200 % ; et, côté console (`console.test.mjs`), conseiller et famille en même temps. `NAVIGATEUR=webkit` les joue dans le moteur de l'iPhone (Chromium par défaut). Le banc imite les redirections de Vercel (`/q/` et `/q/index.html` vers `/q`). Aussi lancé par la CI, dans Chromium et WebKit (jobs « Web »).
+Parcours de bout en bout contre les vraies routes sur un dépôt en mémoire (aucun réseau, aucune base) : saisie, hors ligne puis retour du réseau, reprise, deux appareils, lien révoqué, démonstration, réouverture hors ligne, anciens formats de lien, réponse refusée, dossier commandé, même question répondue des deux côtés, deux onglets, page fermée avant la confirmation, texte à 200 % ; et, côté console (`console.test.mjs`), conseiller et famille en même temps, panne du serveur, dictée, plusieurs onglets. `NAVIGATEUR=webkit` les joue dans le moteur de l'iPhone (Chromium par défaut). Le banc imite les redirections de Vercel (`/q/` et `/q/index.html` vers `/q`). Aussi lancé par la CI, dans Chromium et WebKit (jobs « Web »).
 
 ```bash
 npm run e2e

@@ -209,6 +209,42 @@ test('famille : champ par champ, deux appareils et le conseiller ne s’écrasen
   assert.ok(der().ceremonie.date_limite);
 });
 
+test('famille : une réponse arrivée entre-temps et jamais vue n’est pas écrasée (avant → differes)', async () => {
+  const ctx = ctxAvec();
+  const id = await creerDossier(ctx, 'jeton-a', undefined, questionnaireComplet());
+  const { code } = (await lien(ctx, id)).json;
+  const der = () => ctx.depot.tables.pro_questionnaires.filter((l) => l.dossier_id === id).at(-1).donnees;
+  const poser = (metier, avant) => appel(ctx, { action: 'enregistrer', code, touches: ['vie.metier'], donnees: { vie: { metier } }, ...(avant ? { avant: { 'vie.metier': avant } } : {}) });
+  await poser('fleuriste');
+  // La personne avait vu « marin » : sa réponse attend, l'autre reste.
+  let r = await poser('institutrice', ['marin']);
+  assert.deepEqual(r.json.differes, ['vie.metier']);
+  assert.equal(r.json.donnees.vie.metier, 'fleuriste');
+  assert.equal(der().vie.metier, 'fleuriste');
+  // Elle a vu « fleuriste » (ou l'a envoyée sans confirmation) : elle change.
+  r = await poser('institutrice', ['marin', 'fleuriste ']);
+  assert.equal(r.json.differes, undefined);
+  assert.equal(der().vie.metier, 'institutrice');
+  // « Non » est une réponse, une case décochée n'en est pas une.
+  const e = [];
+  F.fusionner({ consentements: { relecture_famille: false } }, { consentements: { relecture_famille: true } }, ['consentements.relecture_famille'], [], { 'consentements.relecture_famille': [null] }, e);
+  F.fusionner({ consentements: { droit_image: false } }, { consentements: { droit_image: true } }, ['consentements.droit_image'], [], { 'consentements.droit_image': [null] }, e);
+  assert.deepEqual(e, ['consentements.relecture_famille']);
+  // Même réponse des deux côtés : rien à choisir. Formes inattendues : comme sans « avant ».
+  assert.equal((await poser('institutrice', [null])).json.differes, undefined);
+  for (const avant of ['x', 3, { a: 1 }]) assert.equal((await poser('libraire' + String(avant).length, avant)).status, 200);
+  assert.match(der().vie.metier, /^libraire/);
+});
+
+test('famille : le conseiller a coché cinq traits, la famille peut en retirer un, pas en changer', async () => {
+  const q = questionnaireComplet();
+  q.vie.traits = ['drôle', 'tendre', 'fidèle', 'solaire', 'têtu·e'];
+  assert.deepEqual(F.fusionner(q, { vie: { traits: q.vie.traits.slice(1) } }, ['vie.traits'], []).vie.traits, q.vie.traits.slice(1));
+  const refuses = [];
+  assert.deepEqual(F.fusionner(q, { vie: { traits: ['drôle', 'tendre', 'fidèle', 'rieur·se'] } }, ['vie.traits'], refuses).vie.traits, q.vie.traits);
+  assert.deepEqual(refuses, ['vie.traits']);
+});
+
 test('famille : clés et types vérifiés, une valeur hors schéma n’est jamais écrite', async () => {
   const ctx = ctxAvec();
   const id = await creerDossier(ctx, 'jeton-a', undefined, questionnaireComplet());

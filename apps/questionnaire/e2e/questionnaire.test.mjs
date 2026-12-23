@@ -370,3 +370,137 @@ test('texte agrandi à 200 % : chiffres dans leurs pastilles, rien ne déborde, 
   assert.ok(await page.locator('[data-transmettre]').count(), 'récapitulatif jamais atteint');
   assert.deepEqual(defauts, []);
 });
+
+/* ─── Deux personnes sur la même question ─── */
+const champDe = (page, cle) => page.locator('[data-champ="' + cle + '"]');
+
+test('réponse d’un proche arrivée sous le champ ouvert : montrée sur place, jamais écrasée', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  const { page, erreurs } = await ouvrirPage(banc);
+  await page.waitForSelector('.bienvenue');
+  await section(page, 'Sa vie');
+  const passion = champDe(page, 'vie.passion').locator('input');
+  await banc.autreAppareil(['vie.passion'], { vie: { passion: 'Les roses' } });
+  await champDe(page, 'vie.metier').locator('input').fill('Institutrice');
+  await passion.focus();
+  await attendre(async () => (await passion.inputValue()) === 'Les roses');
+  assert.ok(await passion.evaluate((el) => el === document.activeElement), 'le focus reste dans le champ');
+  await page.keyboard.type(' anciennes');
+  await attendre(() => banc.reponses().vie.passion === 'Les roses anciennes');
+  assert.equal(banc.reponses().vie.metier, 'Institutrice');
+  assert.deepEqual(erreurs, []);
+});
+
+for (const mienne of [true, false]) {
+  test('même question répondue des deux côtés : la personne garde ' + (mienne ? 'sa réponse' : 'l’autre réponse'), { timeout: 60000 }, async () => {
+    const banc = await demarrer();
+    const { page, erreurs } = await ouvrirPage(banc);
+    await page.waitForSelector('.bienvenue');
+    await section(page, 'Sa vie');
+    await banc.autreAppareil(['vie.metier'], { vie: { metier: 'Fleuriste' } });
+    const metier = champDe(page, 'vie.metier');
+    await metier.locator('input').fill('Institutrice');
+    await metier.locator('.choix').waitFor();
+    assert.match(await metier.locator('.choix').innerText(), /Fleuriste/);
+    assert.equal(await metier.locator('input').inputValue(), 'Institutrice', 'la saisie reste à l’écran');
+    assert.equal(banc.reponses().vie.metier, 'Fleuriste', 'rien n’est écrasé avant le choix');
+    assert.match(await page.locator('#etat').innerText(), /à choisir/);
+    await metier.locator('button', { hasText: mienne ? 'Garder ma réponse' : 'Prendre l’autre' }).click();
+    const attendu = mienne ? 'Institutrice' : 'Fleuriste';
+    await attendre(async () => (await champDe(page, 'vie.metier').locator('input').inputValue()) === attendu);
+    await attendre(() => banc.reponses().vie.metier === attendu);
+    await page.waitForSelector('#etat.ok');
+    assert.equal(await page.locator('.choix').count(), 0);
+    assert.deepEqual(erreurs, []);
+  });
+}
+
+test('page fermée avant la confirmation : la correction du conseiller n’est pas écrasée à la réouverture', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  const { ctx, page } = await ouvrirPage(banc);
+  await page.waitForSelector('.bienvenue');
+  await section(page, 'Sa vie');
+  // Le serveur reçoit, la page ne lit jamais la réponse.
+  await ctx.route('**/api/pro/famille', async (r) => {
+    if (r.request().postDataJSON().action !== 'enregistrer') return r.continue();
+    await fetch(r.request().url(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: r.request().postData() });
+  });
+  await champDe(page, 'vie.metier').locator('input').fill('Institutrise');
+  await attendre(() => (banc.reponses().vie || {}).metier === 'Institutrise');
+  await page.close();
+  await ctx.unroute('**/api/pro/famille');
+  await banc.autreAppareil(['vie.metier'], { vie: { metier: 'Institutrice' } });
+  const page2 = await ctx.newPage();
+  await page2.goto(banc.url + '/q/f');
+  await page2.waitForSelector('.bienvenue');
+  await page2.waitForTimeout(2000);
+  assert.equal(banc.reponses().vie.metier, 'Institutrice', 'vieille réponse renvoyée');
+  await page2.locator('.barre .lien', { hasText: 'Récapitulatif' }).click();
+  assert.match(await page2.locator('.nonparties').innerText(), /Institutrise[\s\S]*Institutrice/);
+});
+
+test('deux onglets : un seul écrit, l’ancien ne renvoie rien et le dit', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  const { ctx, page: a } = await ouvrirPage(banc);
+  await a.waitForSelector('.bienvenue');
+  await section(a, 'Sa vie');
+  await a.evaluate(() => { window.__f = window.fetch; window.fetch = () => Promise.reject(new TypeError('coupé')); });
+  await champDe(a, 'vie.metier').locator('input').fill('Vieille réponse');
+  await a.waitForSelector('#etat[data-e="local"]', { timeout: 12000 });
+  const b = await ctx.newPage();
+  await b.goto(banc.url + '/q/f#' + banc.code);
+  await b.waitForSelector('.bienvenue');
+  await attendre(() => (banc.reponses().vie || {}).metier === 'Vieille réponse'); // B reprend ce que A n'avait pas pu envoyer
+  await section(b, 'Sa vie');
+  await champDe(b, 'vie.metier').locator('input').fill('Nouvelle réponse');
+  await attendre(() => banc.reponses().vie.metier === 'Nouvelle réponse');
+  await a.waitForSelector('h1:text("ouvert ailleurs")');
+  await a.evaluate(() => { window.fetch = window.__f; dispatchEvent(new Event('online')); });
+  await a.waitForTimeout(1200);
+  assert.equal(banc.reponses().vie.metier, 'Nouvelle réponse');
+  // « Continuer ici » : l'onglet repart des dernières réponses, l'autre s'efface.
+  await a.locator('button', { hasText: 'Continuer ici' }).click();
+  await a.waitForSelector('.bienvenue');
+  await b.waitForSelector('h1:text("ouvert ailleurs")');
+});
+
+test('titre annoncé même quand Safari donne le focus à la page entière', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  const { page } = await ouvrirPage(banc);
+  await page.waitForSelector('.bienvenue');
+  await page.evaluate(() => document.addEventListener('mousedown', (e) => {
+    if (e.target.closest('button')) { e.preventDefault(); document.getElementById('app').focus({ preventScroll: true }); }
+  }, true));
+  await page.locator('.etape').first().click();
+  await attendre(() => page.evaluate(() => document.activeElement.tagName === 'H1'));
+});
+
+test('accord retiré et réponse effacée, dossier déjà commandé : la famille le voit', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  await banc.autreAppareil(['consentements.visibilite', 'consentements.droit_image'], { consentements: { visibilite: 'lien', droit_image: true } });
+  const { page } = await ouvrirPage(banc);
+  await page.waitForSelector('.bienvenue');
+  await page.locator('.barre .lien', { hasText: 'Récapitulatif' }).click();
+  await page.locator('.recap-l', { hasText: 'Une page en souvenir' }).click();
+  await page.locator('.option.case').click();
+  banc.statut('paye');
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await page.locator('.nonparties').waitFor();
+  assert.match(await page.locator('.nonparties').innerText(), /Non/);
+  assert.equal(banc.reponses().consentements.droit_image, true, 'le banc doit refuser l’écriture');
+});
+
+test('démonstration, puis le vrai lien : le vrai dossier s’ouvre', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  const { ctx, page } = await ouvrirPage(banc, { adresse: '/q/?demo=1' });
+  await page.waitForSelector('.bienvenue');
+  const vrai = await ctx.newPage();
+  await vrai.goto(banc.url + '/q/f#' + banc.code);
+  await vrai.waitForSelector('.bienvenue');
+  await attendre(async () => /Agence A/.test(await vrai.locator('.tete').innerText()));
+  assert.ok(banc.appels.includes('ouvrir'), 'ouverture détournée vers la démonstration');
+  await section(vrai, 'Sa vie');
+  await champDe(vrai, 'vie.metier').locator('input').fill('Institutrice');
+  await attendre(() => (banc.reponses().vie || {}).metier === 'Institutrice');
+  assert.doesNotMatch(await vrai.locator('.tete').innerText(), /démonstration/i);
+});

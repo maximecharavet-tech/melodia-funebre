@@ -193,6 +193,11 @@ a{color:var(--or-f);text-underline-offset:4px}
 .alerte.refus svg{color:var(--erreur)}
 .champ .refus{margin:.5rem 0 0;min-height:0}
 .nonparties{border-color:var(--or);text-align:left}
+.choix{margin:.6rem 0 0;padding:.8rem 1rem;border:1px solid var(--or);border-radius:var(--r);background:var(--carte);text-align:left}
+.choix p{margin:0 0 .6rem;overflow-wrap:anywhere}
+.choix b{font-weight:400}
+.choix-b{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem}
+.choix-b .btn{flex:1 1 10rem;min-height:48px;padding:.4rem 1rem;line-height:1.2}
 .centre .nonparties{width:100%;margin:1.2rem 0 .4rem}
 .nonparties .np-aide{margin:0;padding:.8rem 1.1rem;color:var(--doux);font-size:.94rem;border-bottom:1px solid var(--trait)}
 

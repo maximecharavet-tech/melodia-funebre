@@ -10,8 +10,8 @@
 //            découverte sans compte et aux tests de bout en bout.
 // ═══════════════════════════════════════════════════════════════
 
-import { fusion3, vierge } from './fusion.js';
-import { lire, ecrire, tout, effacer } from './memoire.js';
+import { fusion3, vierge, ecarts } from './fusion.js';
+import { lire, ecrire, tout, effacer, noterConflits } from './memoire.js';
 import { noyau } from './noyau.js';
 
 const CFG = window.MELODIA_CONFIG || {};
@@ -45,6 +45,25 @@ export class ErreurPro extends Error {
   constructor(message, code, status) { super(message); this.code = code; this.status = status; }
 }
 
+/* Chaque onglet a son entrée dans la file hors ligne ; il la retrouve après un rechargement. */
+const ONGLET = (() => {
+  try {
+    let o = sessionStorage.getItem('melodia_pro_onglet');
+    if (!o) { o = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('melodia_pro_onglet', o); }
+    return o;
+  } catch (e) { return 'seul'; }
+})();
+/** Une écriture à la fois par dossier, tous onglets confondus. */
+let tour = Promise.resolve();
+function verrou(id, f) {
+  if (navigator.locks) return navigator.locks.request('melodia-dossier-' + id, f);
+  const r = tour.then(f, f);
+  tour = r.catch(() => {});
+  return r;
+}
+/** Panne passagère : rien n'est refusé, on garde et on réessaie. */
+const passagere = (e) => !e.status || e.status === 401 || e.status === 408 || e.status === 429 || e.status >= 500;
+
 // ─── API réelle ─────────────────────────────────────────────────────
 
 class Api {
@@ -53,11 +72,14 @@ class Api {
   async appel(route, { methode = 'GET', corps, query } = {}) {
     const j = await jeton();
     const qs = query ? '?' + new URLSearchParams(query).toString() : '';
-    const r = await fetch('/api/pro/' + route + qs, {
-      method: methode,
-      headers: Object.assign({ Authorization: 'Bearer ' + j }, corps ? { 'Content-Type': 'application/json' } : {}),
-      body: corps ? JSON.stringify(corps) : undefined
-    });
+    let r;
+    try {
+      r = await fetch('/api/pro/' + route + qs, {
+        method: methode,
+        headers: Object.assign({ Authorization: 'Bearer ' + j }, corps ? { 'Content-Type': 'application/json' } : {}),
+        body: corps ? JSON.stringify(corps) : undefined
+      });
+    } catch (e) { throw new ErreurPro('Connexion impossible. Vérifiez le réseau, puis réessayez.', 'RESEAU', 0); }
     if (r.headers.get('content-type') && r.headers.get('content-type').includes('text/csv')) return r.blob();
     let d = {};
     try { d = await r.json(); } catch (e) { d = {}; }
@@ -69,46 +91,69 @@ class Api {
   dossiers(org) { return this.appel('dossiers', { query: { org_id: org } }); }
   dossier(id) { return this.appel('dossiers', { query: { id } }); }
   creerDossier(org) { return this.appel('dossiers', { methode: 'POST', corps: { action: 'creer', org_id: org } }); }
-  /** `base` : réponses lues avant la saisie. Gardée ici pour réunir, jamais envoyée. */
-  async sauverQuestionnaire(id, donnees, versionBase, base) {
+  /**
+   * `base` : réponses lues avant la saisie ; `envoyes` : saisies parties sans
+   * confirmation. Gardées ici pour réunir, jamais envoyées. Hors ligne, serveur
+   * en panne ou session expirée : la saisie attend dans la file.
+   */
+  sauverQuestionnaire(id, donnees, versionBase, base, envoyes) {
     const corps = { action: 'questionnaire', id, donnees, version_base: versionBase };
-    if (!navigator.onLine) {
-      await ecrire('file', 'q-' + id, Object.assign({ base }, corps));
-      return { hors_ligne: true };
-    }
-    const r = await this.appel('dossiers', { methode: 'POST', corps });
-    await effacer('file', 'q-' + id).catch(() => {}); // ce qui attendait est compris dans cet envoi
-    return r;
+    const cle = 'q-' + id + '@' + ONGLET;
+    return verrou(id, async () => {
+      let session = false;
+      if (navigator.onLine) {
+        try {
+          const r = await this.appel('dossiers', { methode: 'POST', corps });
+          await effacer('file', cle).catch(() => {}); // ce qui attendait ici est compris dans cet envoi
+          return r;
+        } catch (e) {
+          if (!passagere(e)) throw e;
+          session = e.status === 401;
+        }
+      }
+      await ecrire('file', cle, Object.assign({ base, envoyes }, corps));
+      return { hors_ligne: true, session };
+    });
   }
   /**
-   * Envoie les enregistrements faits hors ligne. Si la famille a répondu
-   * entre-temps, les deux saisies sont réunies champ par champ ; un champ
-   * changé des deux côtés garde la réponse reçue, et le questionnaire demande
-   * au conseiller de choisir (« conflit-… »).
+   * Envoie ce qui attend. Si la famille a répondu entre-temps, les deux
+   * saisies sont réunies champ par champ ; un champ changé des deux côtés
+   * garde la réponse reçue, et le questionnaire demande au conseiller de
+   * choisir.
    */
   async viderFile() {
-    let envoyes = 0, conflits = 0, tardifs = 0;
-    if (!navigator.onLine) return { envoyes, conflits, tardifs };
+    const bilan = { envoyes: 0, conflits: 0, tardifs: 0, dossiers: [] };
+    if (!navigator.onLine) return bilan;
     for (const { cle, valeur } of await tout('file')) {
-      const { base, ...corps } = valeur;
-      try {
-        let champs = [];
-        try { await this.appel('dossiers', { methode: 'POST', corps }); } catch (e) {
-          if (e.code !== 'VERSION') throw e;
-          const recu = (await this.dossier(corps.id)).questionnaire || { donnees: {}, version: 0 };
-          const u = fusion3(base || vierge(), corps.donnees, recu.donnees);
-          await this.appel('dossiers', { methode: 'POST', corps: Object.assign({}, corps, { donnees: u.donnees, version_base: recu.version }) });
-          champs = u.conflits;
+      await verrou(valeur.id, async () => {
+        const attente = await lire('file', cle); // un onglet a pu l'envoyer depuis
+        if (!attente) return;
+        const { base, envoyes, ...corps } = attente;
+        try {
+          let champs = [];
+          try { await this.appel('dossiers', { methode: 'POST', corps }); } catch (e) {
+            if (e.code !== 'VERSION') throw e;
+            const recu = (await this.dossier(corps.id)).questionnaire || { donnees: {}, version: 0 };
+            const u = fusion3(base || vierge(), corps.donnees, recu.donnees, envoyes);
+            await this.appel('dossiers', { methode: 'POST', corps: Object.assign({}, corps, { donnees: u.donnees, version_base: recu.version }) });
+            champs = u.conflits;
+          }
+          if (champs.length) { await noterConflits(corps.id, champs); bilan.conflits++; }
+          await effacer('file', cle);
+          bilan.envoyes++;
+          bilan.dossiers.push(String(corps.id));
+        } catch (e) {
+          // Déjà commandé : plus rien à renvoyer. Le questionnaire montrera cette saisie.
+          if (e.code === 'NON_MODIFIABLE') {
+            await noterConflits(corps.id, ecarts(corps.donnees, base || vierge()).map((x) => ({ section: x.section, cle: x.cle, mien: x.valeur === undefined ? null : x.valeur, serveur: null })));
+            await effacer('file', cle);
+            bilan.tardifs++;
+          }
+          /* sinon : on retentera */
         }
-        if (champs.length) { await ecrire('brouillons', 'conflit-' + cle, { champs }); conflits++; }
-        await effacer('file', cle); envoyes++;
-      } catch (e) {
-        // Déjà commandé : plus rien à renvoyer. Le questionnaire montre la saisie gardée sur l'appareil.
-        if (e.code === 'NON_MODIFIABLE') { await effacer('file', cle); tardifs++; }
-        /* sinon : on retentera */
-      }
+      });
     }
-    return { envoyes, conflits, tardifs };
+    return bilan;
   }
   changerStatut(id, vers) { return this.appel('dossiers', { methode: 'POST', corps: { action: 'statut', id, vers } }); }
   /** Code du questionnaire famille : créé (ou renouvelé) et montré une seule fois, ou désactivé. */
@@ -239,7 +284,7 @@ class Demo {
     await this.poser(e);
     return { version: v, validation: k.questionnaireValider(donnees) };
   }
-  async viderFile() { return { envoyes: 0, conflits: 0, tardifs: 0 }; }
+  async viderFile() { return { envoyes: 0, conflits: 0, tardifs: 0, dossiers: [] }; }
 
   /* Démonstration : le code n'ouvre que le questionnaire de démonstration (/q/?demo=1). */
   async lienFamille(id, revoquer = false) {

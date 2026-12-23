@@ -28,10 +28,14 @@ const reussite = () => { try { Haptique && Haptique.notification({ type: 'SUCCES
 /* ───────────── état ───────────── */
 const CLE = 'mf-questionnaire-v1';
 const P = parcours(false);
+/* serveur : dernières réponses lues au serveur. avant : pour chaque champ touché,
+   ce que la personne y voyait, et ce qui est déjà parti sans confirmation : le
+   serveur n'écrase pas une réponse qu'elle n'a pas vue. choix : champs où une
+   autre réponse est arrivée ; rien ne part avant qu'elle choisisse. */
 /* touches : « section.cle » → numéro de la frappe ; seuls ces champs partent au
    serveur, qui les pose un à un. Un champ non touché n'est jamais renvoyé :
    deux appareils, ou le conseiller, ne s'écrasent pas. */
-const E = { code: null, session: null, donnees: {}, touches: {}, version: 0, pos: 0, sale: false, maj: 0, termine: false, aTerminer: false, demo: false, perdu: false, nonParties: [] };
+const E = { code: null, session: null, donnees: {}, touches: {}, version: 0, pos: 0, sale: false, maj: 0, termine: false, aTerminer: false, demo: false, perdu: false, nonParties: [], serveur: null, avant: {}, choix: {} };
 let vue = 'accueil';
 let retourRecap = false;
 let erreurAccueil = '';
@@ -58,6 +62,23 @@ for (const s of SECTIONS) for (const e of s.ecrans) if (!e.conseiller) for (cons
   if (c.si) { const k = s.id + '.' + c.si.split('!=')[0]; (DEPENDANTS[k] = DEPENDANTS[k] || []).push(s.id + '.' + c.cle); }
 }
 
+/* Web : un seul onglet écrit à la fois (le dernier ouvert). Un vieil onglet qui
+   se réveille n'efface ni ne renvoie rien. */
+const JETON = 'mf-questionnaire-onglet';
+const MOI = Math.random().toString(36).slice(2);
+const actif = () => { if (NATIF) return true; try { const j = localStorage.getItem(JETON); return !j || j === MOI; } catch { return true; } };
+const prendreLaMain = () => { if (!NATIF) try { localStorage.setItem(JETON, MOI); } catch { /* stockage bloqué */ } };
+function verifierOnglet() {
+  if (actif()) return true;
+  clearTimeout(minuterieEnvoi); clearTimeout(minuterieLocal);
+  if (pret && vue !== 'ailleurs') aller('ailleurs', { transition: false });
+  return false;
+}
+if (!NATIF) {
+  addEventListener('storage', (e) => { if (e.key === JETON) verifierOnglet(); });
+  addEventListener('pageshow', (e) => { if (e.persisted) verifierOnglet(); }); // page rendue par « retour »
+}
+
 const stock = {
   async lire() {
     try {
@@ -66,8 +87,9 @@ const stock = {
     } catch { return null; }
   },
   async ecrire() {
-    const { code, session, donnees, touches, version, pos, sale, maj, termine, aTerminer, demo, perdu, nonParties } = E;
-    const v = JSON.stringify({ code, session, donnees, touches, version, pos, sale, maj, termine, aTerminer, demo, perdu, nonParties });
+    if (!actif()) return; // un autre onglet a pris la suite
+    const { code, session, donnees, touches, version, pos, sale, maj, termine, aTerminer, demo, perdu, nonParties, serveur, avant, choix } = E;
+    const v = JSON.stringify({ code, session, donnees, touches, version, pos, sale, maj, termine, aTerminer, demo, perdu, nonParties, serveur, avant, choix });
     try { if (Reglages) await Reglages.set({ key: CLE, value: v }); else localStorage.setItem(CLE, v); } catch { /* stockage plein ou bloqué */ }
   },
   async effacer() {
@@ -126,7 +148,7 @@ function codeDepuisAdresse(url) {
 
 /* ───────────── serveur ───────────── */
 async function api(corps, { keepalive = false } = {}) {
-  if (E.demo || corps.code === 'DEMO') return demo(corps);
+  if (corps.code === 'DEMO') return demo(corps);
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 15000);
   try {
@@ -141,7 +163,7 @@ async function api(corps, { keepalive = false } = {}) {
 /* Ce que la famille envoie : les champs touchés, textes nettoyés. Un champ
    touché mais vide, ou caché par sa condition, est retiré au serveur. */
 function aEnvoyer() {
-  const touches = Object.keys(E.touches).filter((t) => CHAMP[t]);
+  const touches = Object.keys(E.touches).filter((t) => CHAMP[t] && !E.choix[t]);
   const donnees = {};
   for (const t of touches) {
     const [sid, k] = t.split('.');
@@ -152,6 +174,23 @@ function aEnvoyer() {
     (donnees[sid] = donnees[sid] || {})[k] = v;
   }
   return { donnees, touches };
+}
+
+/* Même réponse, aux espaces près. Case décochée = jamais cochée ; « Non » à une question est une réponse. */
+const net = (v, t) => (vide(v) || (v === false && t && CHAMP[t] && CHAMP[t].type === 'case') ? '' : JSON.stringify(typeof v === 'string' ? v.trim() : v));
+const copie = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+const lireChamp = (source, t) => { const [sid, k] = t.split('.'); return ((source || {})[sid] || {})[k]; };
+/* Reste à envoyer : les champs touchés, sauf ceux qui attendent un choix. */
+const majSale = () => { E.sale = Object.keys(E.touches).some((t) => !E.choix[t]); };
+/* Le serveur a parlé : ses réponses font foi, et un choix devenu inutile disparaît. */
+function noterServeur(serveur) {
+  E.serveur = copie(serveur || {});
+  for (const t of Object.keys(E.choix)) {
+    const recue = lireChamp(serveur, t);
+    if (E.touches[t] == null || net(recue, t) === net(lireChamp(E.donnees, t), t)) { delete E.choix[t]; delete E.touches[t]; delete E.avant[t]; }
+    else E.choix[t] = { recue: copie(recue) };
+  }
+  majSale();
 }
 
 /* Prend ce que le serveur sait (réponses d'un autre appareil, corrections du
@@ -182,23 +221,25 @@ function mettreDeCote(cles) {
     const [sid, k] = t.split('.');
     const sec = E.donnees[sid] || {};
     E.nonParties = E.nonParties.filter((x) => x.t !== t);
-    if (visible(CHAMP[t], sec) && repondu(CHAMP[t], sec[k])) E.nonParties.push({ t, v: sec[k] });
-    delete E.touches[t];
+    // Une réponse retirée (texte effacé, accord décoché) compte autant qu'une réponse écrite.
+    const vue0 = (E.avant[t] || [])[0];
+    if (visible(CHAMP[t], sec) && (repondu(CHAMP[t], sec[k]) || net(vue0, t))) E.nonParties.push({ t, v: sec[k] === undefined ? null : sec[k] });
+    delete E.touches[t]; delete E.avant[t]; delete E.choix[t];
   }
-  E.sale = Object.keys(E.touches).length > 0;
+  majSale();
 }
 /* L'agence l'a finalement (réponse du serveur perdue en route, ou saisie par le conseiller). */
 function trierNonParties(serveur) {
-  const net = (v) => JSON.stringify(typeof v === 'string' ? v.trim() : v);
-  E.nonParties = E.nonParties.filter(({ t, v }) => { const [sid, k] = t.split('.'); return net(((serveur || {})[sid] || {})[k]) !== net(v); });
+  E.nonParties = E.nonParties.filter(({ t, v }) => net(lireChamp(serveur, t), t) !== net(v, t));
 }
-const texteNonParties = () => E.nonParties.map(({ t, v }) => A(CHAMP[t].lab || CHAMP[t].cle) + ' : ' + lisible(CHAMP[t], v, E.donnees));
+const direReponse = (t, v) => (CHAMP[t].type === 'case' ? (v === true ? 'Oui' : 'Non') : lisible(CHAMP[t], v, E.donnees) || 'Réponse retirée');
+const texteNonParties = () => E.nonParties.map(({ t, v }) => A(CHAMP[t].lab || CHAMP[t].cle) + ' : ' + direReponse(t, v));
 
 /* Nouvel affichage sans interrompre : jamais pendant une frappe, ni le focus ni le défilement ne bougent. */
 function rafraichirDoux() {
   if (!['bienvenue', 'parcours', 'recap', 'lecture', 'merci'].includes(vue)) return;
-  const actif = document.activeElement;
-  if (actif && app.contains(actif) && actif.matches('input, textarea')) return;
+  const actif = document.activeElement; // (le focus, pas l'onglet)
+  if (actif && app.contains(actif) && actif.matches('input, textarea')) { majChamps(); return; }
   const y = window.scrollY;
   // Le focus (titre, puce, bouton) reste à sa place : VoiceOver et TalkBack ne la perdent pas.
   const sel = 'h1, button, a[href], input, textarea, [tabindex]';
@@ -211,12 +252,24 @@ function rafraichirDoux() {
   }
 }
 
+/* Pendant une frappe : chaque champ à l'écran est mis à jour sur place. Ce qui est
+   affiché est toujours la réponse connue, jamais un champ vide qu'un proche a rempli. */
+function majChamps() {
+  for (const el of app.querySelectorAll('[data-champ]')) {
+    const t = el.dataset.champ;
+    const change = el.maj ? el.maj() : false;
+    if (change && el.contains(document.activeElement)) annoncer('Cette réponse vient d’être changée par votre conseiller ou un proche.');
+    noterChamp(el, t);
+  }
+}
+
 function planifierEnvoi(ms = 4000) {
   clearTimeout(minuterieEnvoi);
   minuterieEnvoi = setTimeout(() => { envoyer(); }, ms);
 }
 
 async function envoyer({ keepalive = false } = {}) {
+  if (!verifierOnglet()) return false;
   if (!E.code || !E.sale || E.perdu || bloque || !E.session || !E.session.modifiable) return !E.sale;
   if (envoiEnCours) return envoiEnCours;
   const g = gen;
@@ -224,7 +277,14 @@ async function envoyer({ keepalive = false } = {}) {
     montrerEtat('encours');
     const pris = { ...E.touches };
     const { donnees, touches } = aEnvoyer();
-    const r = await api({ action: 'enregistrer', code: E.code, donnees, touches }, { keepalive });
+    const avant = {};
+    for (const t of touches) if (E.avant[t]) {
+      avant[t] = [...E.avant[t]];
+      const v = lireChamp(donnees, t);
+      if (!E.avant[t].some((x) => net(x, t) === net(v, t))) E.avant[t] = [E.avant[t][0], ...E.avant[t].slice(1).slice(-9), v === undefined ? null : copie(v)];
+    }
+    stock.ecrire(); // la page peut se fermer avant la réponse : on saura que c'est parti
+    const r = await api({ action: 'enregistrer', code: E.code, donnees, touches, avant }, { keepalive });
     if (g !== gen) return false;
     if (r.status === 200) {
       envois++;
@@ -232,12 +292,20 @@ async function envoyer({ keepalive = false } = {}) {
       E.version = r.json.version || E.version;
       // Un champ refusé reste « touché » ici : sa valeur n'est pas remplacée sans le dire.
       const refus = Array.isArray(r.json.refuses) ? r.json.refuses.filter((k) => pris[k] != null) : [];
-      for (const [k, n] of Object.entries(pris)) if (E.touches[k] === n && !refus.includes(k)) delete E.touches[k];
-      E.sale = Object.keys(E.touches).length > 0;
+      const differes = Array.isArray(r.json.differes) ? r.json.differes.filter((k) => pris[k] != null && CHAMP[k]) : [];
+      for (const [k, n] of Object.entries(pris)) {
+        if (refus.includes(k) || E.choix[k]) continue;
+        if (differes.includes(k)) { E.choix[k] = { recue: null }; continue; } // rempli par noterServeur
+        if (E.touches[k] === n) { delete E.touches[k]; delete E.avant[k]; }
+        else if (r.json.donnees && E.avant[k]) { const v = lireChamp(r.json.donnees, k); E.avant[k] = [v === undefined ? null : v]; }
+      }
+      const nouveauChoix = differes.length > 0;
+      if (r.json.donnees) noterServeur(r.json.donnees); else majSale();
       E.nonParties = E.nonParties.filter((x) => pris[x.t] == null || refus.includes(x.t));
       const change = !!r.json.donnees && adopter(r.json.donnees);
       if (!refus.length) refuses = null;
-      if (change) rafraichirDoux();
+      if (change || nouveauChoix) rafraichirDoux();
+      if (nouveauChoix) annoncer('Votre conseiller ou un proche a répondu autrement à une question : à vous de choisir.');
       await stock.ecrire();
       if (refus.length) {
         refuses = { champs: refus, serveur: r.json.donnees || null };
@@ -283,6 +351,43 @@ function montrerRefus() {
   if (!vu) annoncer('Une réponse n’a pas pu être enregistrée. Le récapitulatif vous montre laquelle.');
 }
 
+/* Deux réponses pour une même question : la personne choisit, sous le champ, au
+   récapitulatif ou après la transmission. */
+function trancher(t, laMienne) {
+  const c = E.choix[t];
+  if (!c) return;
+  delete E.choix[t];
+  if (laMienne) {
+    E.avant[t] = [c.recue === undefined ? null : c.recue];
+    modifie(t);
+    planifierEnvoi(600);
+  } else {
+    const [sid, k] = t.split('.');
+    const sec = (E.donnees[sid] = E.donnees[sid] || {});
+    if (vide(c.recue)) delete sec[k]; else sec[k] = copie(c.recue);
+    delete E.touches[t]; delete E.avant[t];
+    majSale();
+    montrerEtat('ok');
+  }
+  stock.ecrire();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  rafraichirDoux();
+  annoncer(laMienne ? 'Votre réponse est gardée.' : 'L’autre réponse est gardée.');
+}
+const boutonsChoix = (t) => h('div', { class: 'choix-b' },
+  h('button', { type: 'button', class: 'btn', onclick: () => trancher(t, true) }, 'Garder ma réponse'),
+  h('button', { type: 'button', class: 'btn', onclick: () => trancher(t, false) }, 'Prendre l’autre'));
+/* Notes sous un champ : réponse refusée, ou réponse à choisir. */
+function noterChamp(el, t) {
+  const ancien = el.querySelector(':scope > .choix');
+  const recue = E.choix[t] ? direReponse(t, E.choix[t].recue) : null;
+  if (ancien && ancien.dataset.recue === recue) return;
+  if (ancien) ancien.remove();
+  if (recue == null) return;
+  el.append(h('div', { class: 'choix', 'data-recue': recue, role: 'group', 'aria-label': 'Deux réponses pour cette question' },
+    h('p', {}, 'Votre conseiller ou un proche a répondu : ', h('b', {}, '« ' + recue + ' »')), boutonsChoix(t)));
+}
+
 function modifie(...cles) {
   bloque = false;
   if (refuses) {
@@ -291,11 +396,11 @@ function modifie(...cles) {
     for (const c of cles) { const p = app.querySelector('[data-champ="' + c + '"] .refus'); if (p) p.remove(); }
   }
   E.maj++;
-  for (const c of cles) {
-    E.touches[c] = E.maj;
-    for (const dep of DEPENDANTS[c] || []) E.touches[dep] = E.maj;
+  for (const c of cles) for (const t of [c, ...(DEPENDANTS[c] || [])]) {
+    if (E.touches[t] == null && E.serveur) { const v = lireChamp(E.serveur, t); E.avant[t] = [v === undefined ? null : copie(v)]; }
+    E.touches[t] = E.maj;
   }
-  E.sale = true;
+  majSale();
   sauverBientot();
   montrerEtat('local-attente');
   planifierEnvoi();
@@ -304,6 +409,7 @@ function modifie(...cles) {
 
 /* Envoi ou transmission restés en attente : au retour du réseau, dans l'appli, toutes les 30 s. */
 function relancer() {
+  if (!verifierOnglet()) return;
   if (E.perdu || !E.code || !E.session || !E.session.modifiable) return;
   if (E.sale) { if (!bloque) envoyer(); }
   else if (E.aTerminer) terminer(true);
@@ -340,18 +446,21 @@ async function lire(code, silencieux) {
     const serveur = j.donnees && typeof j.donnees === 'object' ? j.donnees : {};
     let change = false;
     if (!memeDossier) {
-      if (E.session && E.sale && !E.perdu && !confirm('Des réponses d’un autre questionnaire n’ont pas encore été envoyées depuis cet appareil. Les abandonner pour ouvrir celui-ci ?')) {
+      if (E.session && E.sale && !E.perdu && !E.demo && !confirm('Des réponses d’un autre questionnaire n’ont pas encore été envoyées depuis cet appareil. Les abandonner pour ouvrir celui-ci ?')) {
         erreurAccueil = '';
         aller('accueil');
         return false;
       }
       gen++;
       bloque = false; refuses = null; attente409 = 1500;
-      Object.assign(E, { donnees: serveur, touches: {}, sale: false, pos: 0, aTerminer: false, nonParties: [], version: j.version || 0 });
+      Object.assign(E, { donnees: serveur, serveur: copie(serveur), avant: {}, choix: {}, touches: {}, sale: false, pos: 0, aTerminer: false, nonParties: [], version: j.version || 0 });
     } else if (n === envois) {
       // Lue après le dernier envoi réussi : elle peut porter ce qu'un autre a écrit.
-      if (!j.modifiable && E.sale) { mettreDeCote(Object.keys(E.touches)); E.aTerminer = false; change = true; }
+      if (!j.modifiable && Object.keys(E.touches).length) { mettreDeCote(Object.keys(E.touches)); E.aTerminer = false; change = true; }
       change = adopter(serveur) || change;
+      const choixAvant = JSON.stringify(E.choix);
+      noterServeur(serveur);
+      change = change || JSON.stringify(E.choix) !== choixAvant;
       const avant = E.nonParties.length;
       trierNonParties(serveur);
       change = change || E.nonParties.length !== avant;
@@ -489,7 +598,7 @@ function aller(v, { pos, transition = true } = {}) {
 function rendre({ doux = false } = {}) {
   if (!doux) document.body.classList.remove('clavier');
   app.replaceChildren();
-  const ecrans = { accueil: vAccueil, bienvenue: vBienvenue, parcours: vParcours, recap: vRecap, merci: vMerci, lecture: vLecture, perdu: vPerdu, attente: vAttente, confidentialite: vConfidentialite };
+  const ecrans = { accueil: vAccueil, bienvenue: vBienvenue, parcours: vParcours, recap: vRecap, merci: vMerci, lecture: vLecture, perdu: vPerdu, attente: vAttente, confidentialite: vConfidentialite, ailleurs: vAilleurs };
   (ecrans[vue] || vAccueil)();
   epingles();
   if (doux) return;
@@ -498,7 +607,10 @@ function rendre({ doux = false } = {}) {
   if (titre) {
     titre.setAttribute('tabindex', '-1');
     // Déjà dans un champ (téléphone lent, geste rapide) : le titre ne reprend pas le focus, la frappe serait perdue.
-    requestAnimationFrame(() => { if (!app.contains(document.activeElement)) titre.focus({ preventScroll: true }); });
+    requestAnimationFrame(() => {
+      const a = document.activeElement; // Safari donne le focus à <main> quand on touche un bouton : ce n'est pas un champ
+      if (!(a && app.contains(a) && a.matches('input, textarea'))) titre.focus({ preventScroll: true });
+    });
   }
 }
 
@@ -517,13 +629,14 @@ function montrerEtat(e) {
   if (e !== 'local-attente') etatEnvoi = e;
   const el = document.getElementById('etat');
   if (!el) return;
-  const cle = e === 'local-attente' ? 'encours' : e === 'ok' && E.sale ? 'rien' : e;
+  const cle = e === 'local-attente' ? (E.sale ? 'encours' : 'choix') : e === 'ok' && E.sale ? 'rien' : e === 'ok' && Object.keys(E.choix).length ? 'choix' : e;
   if (el.dataset.e === cle) return;
   el.dataset.e = cle;
   el.className = 'etat';
   el.replaceChildren();
   if (cle === 'encours') { el.append(h('span', { class: 'pt' }), h('span', { 'aria-hidden': 'true' }, 'Enregistrement')); return; }
   if (cle === 'local') { el.append(icone('nuage'), 'Gardé sur cet appareil'); return; }
+  if (cle === 'choix') { el.append(icone('info'), 'Une réponse à choisir'); return; }
   if (cle === 'refus') { el.append(icone('info'), 'Non enregistré'); return; }
   if (cle === 'ok') { el.classList.add('ok'); el.append(icone('ok'), 'Enregistré'); }
 }
@@ -721,6 +834,7 @@ function champ(c, s, d, opts) {
   const el = dessinerChamp(c, s, d, opts);
   const cle = s.id + '.' + c.cle;
   el.dataset.champ = cle;
+  noterChamp(el, cle);
   if (refuses && refuses.champs.includes(cle)) el.append(h('p', { class: 'erreur refus' }, 'Cette réponse n’a pas pu être enregistrée. Vous pouvez la modifier, ou la dire à votre conseiller.'));
   return el;
 }
@@ -753,12 +867,28 @@ function dessinerChamp(c, s, d, { titre, seulRadio, majConditions }) {
     if (c.type === 'energie') grille.querySelectorAll('.barres').forEach((b) => b.querySelectorAll('i').forEach((x, k) => { x.style.height = (.35 + k * .235).toFixed(3) + 'rem'; }));
     fs.append(grille);
     if (aide) fs.append(aide);
+    fs.maj = () => {
+      let change = false;
+      grille.querySelectorAll('input').forEach((x, i) => {
+        const on = d[c.cle] === opts[i][0];
+        if (x.checked !== on) { x.checked = on; change = true; }
+        x.closest('.option').classList.toggle('choisi', on);
+      });
+      return change;
+    };
     return fs;
   }
 
   if (c.type === 'case') {
     const input = h('input', { type: 'checkbox', id, checked: d[c.cle] === true, 'aria-describedby': aide ? id + '-a' : null, onchange: (e) => { e.target.parentNode.classList.toggle('choisi', e.target.checked); changer(e.target.checked); vibrer(); } });
-    return h('div', { class: 'champ' }, h('label', { class: 'option case' + (d[c.cle] === true ? ' choisi' : ''), for: id }, input, h('span', { class: 'rond', 'aria-hidden': 'true' }), h('span', {}, lab)), aide);
+    const el = h('div', { class: 'champ' }, h('label', { class: 'option case' + (d[c.cle] === true ? ' choisi' : ''), for: id }, input, h('span', { class: 'rond', 'aria-hidden': 'true' }), h('span', {}, lab)), aide);
+    el.maj = () => {
+      const on = d[c.cle] === true, change = input.checked !== on;
+      input.checked = on;
+      input.parentNode.classList.toggle('choisi', on);
+      return change;
+    };
+    return el;
   }
 
   if (c.type === 'puces') {
@@ -794,22 +924,38 @@ function dessinerChamp(c, s, d, { titre, seulRadio, majConditions }) {
     }
     groupe.dataset.groupe = c.cle;
     maj();
-    return h('div', { class: 'champ' }, h('p', { class: 'lab', id: id + '-l' }, lab, c.max ? h('span', { class: 'opt' }, ' · ' + c.max + ' au plus') : null), groupe, aide);
+    const el = h('div', { class: 'champ' }, h('p', { class: 'lab', id: id + '-l' }, lab, c.max ? h('span', { class: 'opt' }, ' · ' + c.max + ' au plus') : null), groupe, aide);
+    el.maj = () => { maj(); return false; };
+    return el;
   }
 
   const commun = { id, 'aria-describedby': aide ? id + '-a' : null, 'aria-required': c.req ? 'true' : null };
   let input;
+  /* Une réponse venue d'ailleurs remplace le texte affiché, le curseur reste où il est. */
+  const suivre = (el, lue, ecrite, apres) => {
+    el.maj = () => {
+      if (net(lue()) === net(d[c.cle])) return false;
+      const ici = input === document.activeElement && input.type !== 'date' && input.type !== 'datetime-local';
+      const fin = ici && input.selectionStart < input.value.length ? input.selectionStart : Infinity; // au bout du texte : il y reste
+      input.value = ecrite();
+      if (ici) input.setSelectionRange(Math.min(fin, input.value.length), Math.min(fin, input.value.length));
+      if (apres) apres();
+      return true;
+    };
+    return el;
+  };
   if (c.type === 'texte') {
     const cpt = h('span', { class: 'cpt', 'aria-hidden': 'true' });
     const majCpt = () => { const n = (input.value || '').length; cpt.textContent = n > c.max * 0.6 ? n + ' / ' + c.max : ''; };
     input = h('textarea', { ...commun, rows: c.lignes || 4, maxlength: c.max, autocapitalize: 'sentences', placeholder: c.exemple ? A(c.exemple) : null, oninput: (e) => { changer(e.target.value); majCpt(); } });
     input.value = d[c.cle] || '';
     majCpt();
-    return h('div', { class: 'champ' }, h('label', { class: titre ? 'vh' : 'lab', for: id }, titre || lab), input, cpt, aide);
+    return suivre(h('div', { class: 'champ' }, h('label', { class: titre ? 'vh' : 'lab', for: id }, titre || lab), input, cpt, aide), () => input.value, () => d[c.cle] || '', majCpt);
   }
+  const enListe = (v) => v.split(',').map((x) => x.trim().slice(0, 120)).filter(Boolean).slice(0, 20);
   if (c.type === 'liste') {
     input = h('input', { ...commun, type: 'text', autocapitalize: 'words', enterkeyhint: 'next', maxlength: 600, placeholder: c.exemple || null,
-      oninput: (e) => changer(e.target.value.split(',').map((x) => x.trim().slice(0, 120)).filter(Boolean).slice(0, 20)) });
+      oninput: (e) => changer(enListe(e.target.value)) });
     input.value = Array.isArray(d[c.cle]) ? d[c.cle].join(', ') : '';
   } else {
     const type = c.type === 'date' || c.type === 'datetime-local' ? c.type : 'text';
@@ -817,7 +963,8 @@ function dessinerChamp(c, s, d, { titre, seulRadio, majConditions }) {
       placeholder: c.exemple || null, max: c.passe ? aujourdhui() : null, oninput: (e) => changer(e.target.value) });
     input.value = d[c.cle] || '';
   }
-  return h('div', { class: 'champ' }, h('label', { class: titre ? 'vh' : 'lab', for: id }, titre || lab), input, aide);
+  return suivre(h('div', { class: 'champ' }, h('label', { class: titre ? 'vh' : 'lab', for: id }, titre || lab), input, aide),
+    () => (c.type === 'liste' ? enListe(input.value) : input.value), () => (c.type === 'liste' ? (Array.isArray(d[c.cle]) ? d[c.cle].join(', ') : '') : d[c.cle] || ''));
 }
 
 /* Réponses qui n'ont pas pu partir : montrées telles quelles, à dire au conseiller. */
@@ -828,7 +975,20 @@ function blocNonParties() {
     h('h2', { id: 'np-t' }, n === 1 ? 'Une réponse n’est pas partie' : n + ' réponses ne sont pas parties'),
     h('p', { class: 'np-aide' }, 'Votre conseiller ne ' + (n === 1 ? 'l’a pas reçue : pensez à la lui dire' : 'les a pas reçues : pensez à les lui dire') + (E.session.agence.email ? ', ou à lui écrire.' : '.')),
     E.nonParties.map(({ t, v }) => h('div', { class: 'recap-l' }, h('div', { class: 'txt' },
-      h('p', { class: 'dt' }, A(CHAMP[t].lab || CHAMP[t].cle)), h('p', { class: 'dd' }, lisible(CHAMP[t], v, E.donnees))))));
+      h('p', { class: 'dt' }, A(CHAMP[t].lab || CHAMP[t].cle)), h('p', { class: 'dd' }, direReponse(t, v))))));
+}
+/* Réponses à choisir, réunies : la mienne, l'autre, deux boutons. */
+function blocChoix() {
+  const cles = Object.keys(E.choix).filter((t) => CHAMP[t]);
+  if (!cles.length) return null;
+  return h('section', { class: 'recap-s nonparties', 'aria-labelledby': 'ch-t' },
+    h('h2', { id: 'ch-t' }, cles.length === 1 ? 'Une réponse à choisir' : cles.length + ' réponses à choisir'),
+    h('p', { class: 'np-aide' }, 'Votre conseiller ou un proche a répondu autrement que vous. En attendant votre choix, sa réponse est gardée.'),
+    cles.map((t) => h('div', { class: 'recap-l' }, h('div', { class: 'txt' },
+      h('p', { class: 'dt' }, A(CHAMP[t].lab || CHAMP[t].cle)),
+      h('p', { class: 'dd' }, 'Votre réponse : ' + direReponse(t, lireChamp(E.donnees, t))),
+      h('p', { class: 'dd' }, 'L’autre : ' + direReponse(t, E.choix[t].recue)),
+      boutonsChoix(t)))));
 }
 function lienEcrire(classe, texte = 'Écrire') {
   const ag = E.session && E.session.agence || {};
@@ -859,6 +1019,7 @@ function vRecap() {
             ? '. Vous pouvez la modifier ci-dessous, ou transmettre ainsi : elle restera affichée pour que vous la disiez à votre conseiller.'
             : '. Vous pouvez les modifier ci-dessous, ou transmettre ainsi : elles resteront affichées pour que vous les disiez à votre conseiller.')
         : 'Vos dernières réponses n’ont pas pu être enregistrées, sans doute parce qu’elles sont trop longues. Raccourcissez un souvenir, puis transmettez.')) : null,
+    lecture ? null : blocChoix(),
     blocNonParties()
   );
   for (const s of SECTIONS) {
@@ -909,7 +1070,7 @@ function vMerci() {
     h('h1', { class: 'q' }, 'Merci'),
     h('div', { class: 'filet', 'aria-hidden': 'true' }, h('i')),
     h('p', { class: 'q-aide' }, ag + ' a bien reçu vos réponses' + (prenom ? ' pour ' + prenom : '') + '. Votre conseiller vous recontactera si une précision est utile.'),
-    blocNonParties(), E.nonParties.length ? lienEcrire('lien', 'Écrire à mon conseiller') : null,
+    blocChoix(), blocNonParties(), E.nonParties.length ? lienEcrire('lien', 'Écrire à mon conseiller') : null,
     h('p', { class: 'note' }, 'Vous pouvez fermer cette page. Vos réponses restent modifiables tant que la chanson n’est pas lancée.')
   ), barre(
     h('button', { class: 'btn plein', type: 'button', onclick: () => aller('recap') }, 'Relire ou modifier mes réponses')
@@ -939,6 +1100,16 @@ function vPerdu() {
   ));
 }
 
+/* Ouvert dans un autre onglet : celui-ci n'écrit plus rien. */
+function vAilleurs() {
+  app.append(tete(), h('div', { class: 'page centre entre' },
+    h('h1', { class: 'q' }, 'Ce questionnaire est ouvert ailleurs'),
+    h('p', { class: 'q-aide' }, 'Vous l’avez ouvert dans un autre onglet. Vos réponses y sont ; vous pouvez fermer celui-ci.')
+  ), barre(
+    h('button', { class: 'btn or plein', type: 'button', onclick: () => { prendreLaMain(); location.reload(); } }, 'Continuer ici')
+  ));
+}
+
 function vConfidentialite() {
   app.append(tete(), h('div', { class: 'page entre' },
     h('p', { class: 'surtitre' }, 'Confidentialité'),
@@ -963,7 +1134,7 @@ async function oublier() {
   clearTimeout(minuterieEnvoi);
   clearTimeout(minuterieLocal);
   await stock.effacer();
-  Object.assign(E, { code: null, session: null, donnees: {}, touches: {}, version: 0, pos: 0, sale: false, maj: 0, termine: false, aTerminer: false, demo: false, perdu: false, nonParties: [] });
+  Object.assign(E, { code: null, session: null, donnees: {}, touches: {}, version: 0, pos: 0, sale: false, maj: 0, termine: false, aTerminer: false, demo: false, perdu: false, nonParties: [], serveur: null, avant: {}, choix: {} });
   aller('accueil');
 }
 
@@ -998,7 +1169,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 addEventListener('online', relancer);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { stock.ecrire(); envoyer({ keepalive: true }); } });
+document.addEventListener('visibilitychange', () => { if (!pret || !verifierOnglet()) return; if (document.visibilityState === 'hidden') { stock.ecrire(); envoyer({ keepalive: true }); } });
 setInterval(() => { if (E.sale || E.aTerminer) relancer(); }, 30000);
 
 if (Appli) {
@@ -1036,6 +1207,7 @@ async function ouvrirDepuisLien(code) {
   if (Appli && !code) {
     try { const l = await Appli.getLaunchUrl(); if (l && l.url) code = codeDepuisAdresse(l.url); } catch { /* lancé sans lien */ }
   }
+  prendreLaMain();
   const garde = await stock.lire();
   if (garde && garde.code) {
     Object.assign(E, garde);
@@ -1046,6 +1218,7 @@ async function ouvrirDepuisLien(code) {
     }
     E.maj = Number.isFinite(E.maj) ? E.maj : 0;
     if (!Array.isArray(E.nonParties)) E.nonParties = [];
+    for (const k of ['avant', 'choix']) if (!E[k] || typeof E[k] !== 'object') E[k] = {};
   }
 
   if (code && (code !== E.code || E.perdu)) await ouvrir(code);

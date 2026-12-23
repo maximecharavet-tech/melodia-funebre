@@ -20,7 +20,11 @@ const vide = (v) => v == null || v === '' || (Array.isArray(v) && !v.length);
 const net = (v) => (vide(v) ? '' : JSON.stringify(typeof v === 'string' ? v.trim() : v));
 const cles = (...o) => [...new Set(o.flatMap((x) => Object.keys(objet(x))))];
 
-export function fusion3(base, mien, serveur) {
+/** Même réponse, aux espaces et aux vides près. */
+export const pareil = (a, b) => net(a) === net(b);
+
+/** `envoyes` : saisies d'ici parties sans confirmation. Les retrouver au serveur n'est pas « changé ailleurs ». */
+export function fusion3(base, mien, serveur, envoyes = []) {
   const donnees = {};
   const conflits = []; // [{ section, cle, mien, serveur }]
   for (const section of cles(base, mien, serveur)) {
@@ -28,7 +32,7 @@ export function fusion3(base, mien, serveur) {
     const out = (donnees[section] = {});
     for (const cle of cles(b, m, s)) {
       const change = net(m[cle]) !== net(b[cle]);
-      const ailleurs = net(s[cle]) !== net(b[cle]);
+      const ailleurs = net(s[cle]) !== net(b[cle]) && !envoyes.some((x) => net(s[cle]) === net(objet(objet(x)[section])[cle]));
       const garde = change && !ailleurs ? m[cle] : s[cle];
       if (change && ailleurs && net(m[cle]) !== net(s[cle])) conflits.push({ section, cle, mien: m[cle] === undefined ? null : dup(m[cle]), serveur: s[cle] === undefined ? null : dup(s[cle]) });
       if (garde !== undefined) out[cle] = dup(garde);

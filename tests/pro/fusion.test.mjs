@@ -32,6 +32,15 @@ test('une réponse effacée d’un côté est effacée ; effacée et changée, l
   assert.equal(r.conflits[0].mien, null);
 });
 
+test('ma propre saisie déjà arrivée au serveur n’est pas un changement d’un autre', () => {
+  const recu = { vie: { ...base.vie, metier: 'Instit' } };
+  const mien = { vie: { ...base.vie, metier: 'Institutrice' } };
+  assert.equal(fusion3(base, mien, recu).conflits.length, 1);
+  const r = fusion3(base, mien, recu, [{ vie: { metier: 'Instit' } }]);
+  assert.deepEqual(r.conflits, []);
+  assert.equal(r.donnees.vie.metier, 'Institutrice');
+});
+
 test('les entrées ne sont pas modifiées, et le résultat ne les partage pas', () => {
   const s = { vie: { proches: ['Léa'] } };
   const r = fusion3({}, {}, s);

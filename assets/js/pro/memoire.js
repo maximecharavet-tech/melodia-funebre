@@ -43,3 +43,30 @@ export async function tout(magasin) {
     r.onerror = () => rejeter(r.error);
   });
 }
+
+/** Lecture puis écriture d'une même entrée dans une seule transaction : deux onglets ne s'effacent pas. */
+export async function modifier(magasin, cle, f) {
+  const db = await ouvrir();
+  return new Promise((resoudre, rejeter) => {
+    const t = db.transaction(magasin, 'readwrite');
+    const s = t.objectStore(magasin);
+    const r = s.get(cle);
+    r.onsuccess = () => { const v = f(r.result); if (v === undefined) s.delete(cle); else s.put(v, cle); };
+    t.oncomplete = () => resoudre();
+    t.onerror = () => rejeter(t.error);
+  });
+}
+
+/* Réponses à départager d'un dossier, ajoutées et levées une par une. */
+const cleConflits = (id) => 'conflit-q-' + id;
+const memeChamp = (a, b) => a.section === b.section && a.cle === b.cle;
+export const lireConflits = (id) => lire('brouillons', cleConflits(id));
+export const noterConflits = (id, champs) => (champs.length ? modifier('brouillons', cleConflits(id), (v) => ({
+  champs: [...((v && v.champs) || []).filter((x) => !champs.some((c) => memeChamp(c, x))),
+    ...champs.map(({ section, cle, mien, serveur }) => ({ section, cle, mien, serveur }))]
+})) : Promise.resolve());
+export const leverConflit = (id, champ) => modifier('brouillons', cleConflits(id), (v) => {
+  const champs = ((v && v.champs) || []).filter((x) => !memeChamp(champ, x));
+  return champs.length ? { champs } : undefined;
+});
+export const effacerConflits = (id) => effacer('brouillons', cleConflits(id));

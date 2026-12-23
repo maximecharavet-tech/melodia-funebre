@@ -96,6 +96,12 @@ export async function demarrer() {
     reponses: () => (ctx.depot.tables.pro_questionnaires.filter((l) => l.dossier_id === id).at(-1) || {}).donnees || {},
     /** Écrit comme le ferait un autre appareil (un autre proche). */
     autreAppareil: (touches, donnees) => famille({ methode: 'POST', corps: { action: 'enregistrer', code: premier.code.replace('-', ''), touches, donnees }, query: {}, ip: '127.0.0.2' }, ctx),
+    dossiers: () => ctx.depot.tables.pro_dossiers,
+    /** Dossier prêt à commander : questionnaire complet, statut « complet ». */
+    completer: () => {
+      ctx.depot.tables.pro_questionnaires.filter((l) => l.dossier_id === id).at(-1).donnees = questionnaireComplet();
+      Object.assign(ctx.depot.tables.pro_dossiers.find((d) => d.id === id), { status: 'complet', offre_id: 'prestige' });
+    },
     /** « Renouveler » dans la console : l'ancien code est révoqué. */
     nouveauCode,
     /** Coupe aussi les connexions ouvertes : pour la page, le réseau n'existe plus. */

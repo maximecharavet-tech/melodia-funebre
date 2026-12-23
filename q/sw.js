@@ -5,7 +5,7 @@
    But unique : que la page se rouvre sans réseau, les réponses étant déjà
    gardées sur l'appareil. Réseau d'abord, copie locale en secours.
    Jamais l'API, jamais une autre origine. Absent des applis natives. */
-const VERSION = 'mf-q-3';
+const VERSION = 'mf-q-4';
 const COQUILLE = [
   'f', 'app.css?v=2', 'app.mjs?v=2', 'schema.mjs?v=2', 'manifest.webmanifest',
   'assets/aube.webp', 'assets/lockup.webp', 'assets/monogramme.webp', 'assets/icone-192.png',

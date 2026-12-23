@@ -12,9 +12,9 @@
 
 import { h, titre, vider, toast, debounce, annoncer } from '../ui.js';
 import { t, prix } from '../i18n.js';
-import { lire, ecrire, effacer } from '../memoire.js';
+import { lire, ecrire, effacer, lireConflits, noterConflits, leverConflit, effacerConflits } from '../memoire.js';
 import { noyau } from '../noyau.js';
-import { vierge, copier, fusion3, memes, ecarts, libelle, valeurLisible } from '../fusion.js';
+import { vierge, copier, fusion3, memes, ecarts, pareil, libelle, valeurLisible } from '../fusion.js';
 
 const TRAITS = ['généreux·se', 'drôle', 'discret·e', 'courageux·se', 'tendre', 'têtu·e', 'rieur·se', 'curieux·se', 'bricoleur·se', 'voyageur·se', 'fidèle', 'solaire'];
 const INSTRUMENTS = ['piano', 'guitare', 'violon', 'violoncelle', 'cordes', 'accordéon', 'harpe', 'orgue', 'flûte', 'cornemuse', 'saxophone', 'batterie'];
@@ -23,14 +23,21 @@ const RITES = [['civil', 'Civil ou laïque'], ['catholique', 'Catholique'], ['pr
 const MOMENTS = ['Entrée', 'Recueillement', 'Hommage', 'Sortie', 'Crémation', 'Inhumation', 'Après la cérémonie'];
 const TONS = [['lumineux', 'Lumineux'], ['recueilli', 'Recueilli'], ['nostalgique', 'Nostalgique'], ['joyeux', 'Joyeux, une fête de la vie'], ['serein', 'Serein']];
 
+/* Dernière sauvegarde de l'écran précédent : on la laisse finir avant de relire
+   (sinon la saisie serait vue comme celle d'un autre, ou un dossier créé deux fois). */
+let sortie = Promise.resolve();
+
 export async function rendre(el, ctx, route) {
   const k = await noyau();
+  await Promise.race([sortie, new Promise((ok) => setTimeout(ok, 4000))]);
   let id = route.id;
   let version = 0;
   let statut = 'brouillon';
   let q = vierge();
   let base = vierge();      // réponses du serveur telles que lues ou écrites en dernier
   let conflits = [];        // même champ changé des deux côtés : le conseiller choisit
+  let affiche = vierge();   // ce que le conseiller a sous les yeux
+  let envoyes = [];         // saisies d'ici parties sans confirmation
   const cleLocale = () => 'q-' + (id || 'nouveau-' + ctx.org);
 
   if (id) {
@@ -44,26 +51,45 @@ export async function rendre(el, ctx, route) {
   const editable = ['brouillon', 'complet'].includes(statut);
   let tardives = [];        // dossier déjà commandé : saisie d'ici qui n'est jamais partie
   if (local && local.q && !id) q = Object.assign(vierge(), local.q);
-  else if (local && local.q && local.modifie > 0) reprendre(local.base || (local.version_base === version ? base : vierge()), local.q);
-  const cleConflit = () => 'conflit-' + cleLocale();
-  const garde = id ? await lire('brouillons', cleConflit()).catch(() => null) : null;
+  else if (local && local.q && local.modifie > 0) reprendre(local.base || (local.version_base === version ? base : vierge()), local.q, local.envoyes);
+  const garde = id ? await lireConflits(id).catch(() => null) : null;
   if (garde && garde.donnees) reprendre(garde.base || vierge(), garde.donnees);
-  if (garde && Array.isArray(garde.champs)) ajouterConflits(garde.champs);
+  if (garde && Array.isArray(garde.champs)) {
+    if (editable) ajouterConflits(garde.champs);
+    else ajouterTardives(garde.champs.map((c) => ({ section: c.section, cle: c.cle, valeur: c.mien })));
+  }
+  actualiserConflits();
 
-  function reprendre(depuis, saisie) {
-    const f = fusion3(depuis, saisie, q);
+  function reprendre(depuis, saisie, parties) {
+    const f = fusion3(depuis, saisie, q, parties);
     if (!editable) { // plus rien ne s'enregistre : on montre ce qui manque, sans le mêler aux réponses reçues
-      tardives = [...ecarts(f.donnees, q), ...f.conflits.map((c) => ({ section: c.section, cle: c.cle, valeur: c.mien }))];
+      ajouterTardives([...ecarts(f.donnees, q), ...f.conflits.map((c) => ({ section: c.section, cle: c.cle, valeur: c.mien }))]);
       return;
     }
     q = Object.assign(vierge(), f.donnees);
     ajouterConflits(f.conflits);
+  }
+  function ajouterTardives(liste) {
+    for (const x of liste) {
+      if (pareil(x.valeur, (q[x.section] || {})[x.cle])) continue; // reçue quand même
+      tardives = tardives.filter((y) => y.section !== x.section || y.cle !== x.cle);
+      tardives.push(x);
+    }
   }
   function ajouterConflits(liste) {
     for (const c of liste) {
       conflits = conflits.filter((x) => x.section !== c.section || x.cle !== c.cle);
       conflits.push(c);
     }
+  }
+  /** « Reçu » montre toujours la dernière réponse du serveur ; devenue la même que la saisie, il n'y a plus rien à choisir. */
+  function actualiserConflits() {
+    for (const c of conflits) { const v = (base[c.section] || {})[c.cle]; c.serveur = v === undefined ? null : v; }
+    for (const c of conflits.filter((x) => pareil(x.mien, x.serveur))) lever(c);
+  }
+  function lever(c) {
+    conflits = conflits.filter((x) => x !== c);
+    if (id) leverConflit(id, c).catch(() => {});
   }
 
   let etape = Math.min(Math.max(Number(route.params.etape) || 1, 1), 7);
@@ -87,9 +113,7 @@ export async function rendre(el, ctx, route) {
   function appliquerFamille() { el.classList.toggle('mode-famille', famille); dessiner(); }
 
   // ─── Réponses à départager ───
-  const garderConflits = () => (conflits.length
-    ? ecrire('brouillons', cleConflit(), { champs: conflits.map(({ section, cle, mien, serveur }) => ({ section, cle, mien, serveur })) })
-    : effacer('brouillons', cleConflit())).catch(() => {});
+  const garderConflits = () => (id ? noterConflits(id, conflits) : Promise.resolve()).catch(() => {});
 
   function dessinerConflits() {
     vider(choix);
@@ -102,7 +126,7 @@ export async function rendre(el, ctx, route) {
         ...tardives.map((x) => h('p', { class: 'petit' }, libelle(x.section, x.cle) + ' : ', h('b', null, valeurLisible(x.section, x.cle, x.valeur)))),
         h('button', { type: 'button', class: 'btn btn-petit', onclick: async () => {
           await effacer('brouillons', cleLocale()).catch(() => {});
-          await effacer('brouillons', cleConflit()).catch(() => {});
+          await effacerConflits(id).catch(() => {});
           tardives = [];
           dessinerConflits();
         } }, 'J’ai noté, effacer'));
@@ -123,9 +147,8 @@ export async function rendre(el, ctx, route) {
   }
 
   function trancher(c, mien) {
-    conflits = conflits.filter((x) => x !== c);
-    garderConflits();
-    if (mien) changer(c.section, c.cle, c.mien);
+    lever(c);
+    if (mien) changer(c.section, c.cle, c.mien, { choisi: true });
     dessinerConflits();
     dessiner();
     annoncer(libelle(c.section, c.cle) + (mien ? ' : votre saisie est gardée.' : ' : la réponse reçue est gardée.'));
@@ -137,7 +160,7 @@ export async function rendre(el, ctx, route) {
   const SAISIE = 'textarea, select, input:not([type=radio]):not([type=checkbox])';
   let attenteAffichage = false;
   function redessinerDoucement() {
-    if (!corps.isConnected) return; // le conseiller est déjà sur un autre écran
+    if (!corps.isConnected || dictee) return; // autre écran, ou dictée en cours : elle rappelle à la fin
     const actif = document.activeElement;
     if (actif && corps.contains(actif) && actif.matches(SAISIE)) {
       if (attenteAffichage) return;
@@ -155,7 +178,7 @@ export async function rendre(el, ctx, route) {
     reafficher();
   }
   function reafficher() {
-    if (!corps.isConnected) return;
+    if (!corps.isConnected || dictee) return;
     const sel = 'button, input, select, textarea, h2';
     const actif = document.activeElement;
     const i = actif && corps.contains(actif) ? [...corps.querySelectorAll(sel)].indexOf(actif) : -1;
@@ -179,46 +202,61 @@ export async function rendre(el, ctx, route) {
         const c = await ctx.donnees.creerDossier(ctx.org);
         const ancien = cleLocale();
         id = c.dossier.id;
-        await effacer('brouillons', ancien).catch(() => {});
+        if (await garderLocal()) await effacer('brouillons', ancien).catch(() => {});
         if (corps.isConnected) history.replaceState(null, '', '#/dossiers/' + id + '/questionnaire?etape=' + etape);
+        else toast('Le dossier de ' + q.defunt.prenom.trim() + ' est enregistré dans vos dossiers.');
       }
       etat.textContent = t('commun.enregistrement');
       for (let essai = 0; essai < 4; essai++) {
         const envoi = copier(q);
         try {
-          const r = await ctx.donnees.sauverQuestionnaire(id, envoi, version, base);
-          if (r.hors_ligne) { etat.textContent = 'Gardé sur cet appareil — envoi au retour du réseau'; return; }
+          envoyes = [...envoyes.slice(-9), envoi];
+          const r = await ctx.donnees.sauverQuestionnaire(id, envoi, version, base, envoyes);
+          if (r.hors_ligne) {
+            await garderLocal();
+            etat.textContent = r.session ? 'Gardé sur cet appareil. Reconnectez-vous pour l’envoyer.' : 'Gardé sur cet appareil — envoi ' + (navigator.onLine ? 'dès que possible' : 'au retour du réseau');
+            return;
+          }
           version = r.version;
           base = envoi;
+          envoyes = [];
           break;
         } catch (e) {
           if (e.code !== 'VERSION') throw e;
           // La famille (ou un collègue) a répondu depuis la lecture : on réunit
           // les deux, champ par champ, puis on enregistre de nouveau.
-          const f = await ctx.donnees.dossier(id);
-          const recu = Object.assign(vierge(), f.questionnaire ? f.questionnaire.donnees : {});
-          const u = fusion3(base, q, recu);
-          q = Object.assign(vierge(), u.donnees);
-          base = copier(recu);
-          version = f.questionnaire ? f.questionnaire.version : 0;
-          const enFrappe = !!document.activeElement && corps.contains(document.activeElement) && document.activeElement.matches(SAISIE);
-          ajouterConflits(u.conflits.map((c) => Object.assign(c, { frappe: enFrappe })));
-          await garderConflits();
-          dessinerConflits();
-          redessinerDoucement();
+          await reunir(await ctx.donnees.dossier(id));
           if (memes(q, base)) break;
           if (essai === 3) throw e;
         }
       }
       await garderLocal();
-      etat.textContent = !memes(q, base) ? '…' : t('commun.enregistre') + ' · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      etat.textContent = !memes(q, base) ? '…' : conflits.length ? A_CHOISIR : t('commun.enregistre') + ' · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       majEtapes();
       majLancer();
     } catch (e) {
-      etat.textContent = 'Gardé sur cet appareil';
+      etat.textContent = await garderLocal() ? 'Gardé sur cet appareil' : 'Non enregistré : gardez cette page ouverte';
       toast(e.message, { erreur: true });
     }
   }
+
+  /** Réunit la saisie et ce que le serveur a reçu entre-temps. */
+  async function reunir(f) {
+    const recu = Object.assign(vierge(), f.questionnaire ? f.questionnaire.donnees : {});
+    const u = fusion3(base, q, recu, envoyes);
+    q = Object.assign(vierge(), u.donnees);
+    base = copier(recu);
+    version = f.questionnaire ? f.questionnaire.version : 0;
+    actualiserConflits();
+    ajouterConflits(u.conflits.map((c) => Object.assign(c, { frappe: enFrappe() })));
+    await garderConflits();
+    dessinerConflits();
+    redessinerDoucement();
+    if (u.conflits.length) signalerConflit();
+  }
+  const enFrappe = () => !!dictee || (!!document.activeElement && corps.contains(document.activeElement) && document.activeElement.matches(SAISIE));
+  const A_CHOISIR = 'Une réponse reste à départager, en haut de la page';
+  const signalerConflit = () => { if (!corps.isConnected) return; etat.textContent = A_CHOISIR; toast('Une même réponse a été changée par la famille et par vous : choisissez en haut de la page.', { erreur: true }); };
 
   /** Avant une commande : tout est au serveur, et rien ne reste à départager. */
   async function toutEnregistrer() {
@@ -229,7 +267,7 @@ export async function rendre(el, ctx, route) {
     if (conflits.length) { choix.scrollIntoView({ block: 'center' }); throw new Error('Une réponse a changé des deux côtés : choisissez celle à garder avant de commander.'); }
   }
 
-  const garderLocal = () => ecrire('brouillons', cleLocale(), { q, base, version_base: version, modifie: memes(q, base) ? 0 : Date.now() }).catch(() => {});
+  const garderLocal = () => ecrire('brouillons', cleLocale(), { q, base, envoyes, version_base: version, modifie: memes(q, base) ? 0 : Date.now() }).then(() => true, () => false);
   const sauverLocal = debounce(garderLocal, 400);
 
   let boutonLancer = null;
@@ -241,10 +279,20 @@ export async function rendre(el, ctx, route) {
     if (resteLancer) resteLancer.textContent = v.complet ? (id ? 'Tout est prêt.' : 'Enregistrement du dossier…') : `${v.pourcentage} % complété`;
   }
 
-  function changer(section, cle, valeur) {
-    const c = conflits.find((x) => x.section === section && x.cle === cle);
-    if (c && c.frappe) { c.mien = valeur; garderConflits(); dessinerConflits(); return; } // frappe en cours quand l'autre réponse est arrivée
-    if (c) { conflits = conflits.filter((x) => x !== c); garderConflits(); dessinerConflits(); } // réécrite en connaissance de cause
+  /** `choisi` : décidé dans le bandeau ; `ajout` : une puce s'ajoute à la réponse actuelle, elle ne la remplace pas. */
+  function changer(section, cle, valeur, { choisi = false, ajout = false } = {}) {
+    const actuelle = (q[section] || {})[cle];
+    let c = conflits.find((x) => x.section === section && x.cle === cle);
+    if (!c && !choisi && !ajout && !pareil(actuelle, (affiche[section] || {})[cle]) && !pareil(actuelle, valeur)) {
+      // Une réponse est arrivée dans ce champ sans que le conseiller l'ait vue : elle reste, il choisira.
+      c = { section, cle, mien: valeur, serveur: actuelle === undefined ? null : actuelle, frappe: true };
+      ajouterConflits([c]);
+      signalerConflit();
+      if (!enFrappe()) setTimeout(redessinerDoucement, 250);
+    }
+    if (c && c.frappe) { c.mien = valeur; if (pareil(valeur, c.serveur)) lever(c); else garderConflits(); dessinerConflits(); return; } // frappe en cours quand l'autre réponse est arrivée
+    if (c) { lever(c); dessinerConflits(); } // réécrite en connaissance de cause
+    affiche[section] = Object.assign({}, affiche[section], { [cle]: copier({ v: valeur }).v });
     q[section] = q[section] || {};
     q[section][cle] = valeur;
     sauverLocal();
@@ -255,6 +303,8 @@ export async function rendre(el, ctx, route) {
 
   // ─── Champs ───
   let n = 0;
+  let dictee = null;        // { rec, cle, montrer } pendant une dictée
+  const zones = new Map();  // « section.cle » → champ de texte à l'écran
   const idc = () => 'qc-' + (++n);
 
   function champ(section, cle, etiquette, opts = {}) {
@@ -284,7 +334,8 @@ export async function rendre(el, ctx, route) {
         signal.textContent = r.retraits.length ? 'Des coordonnées ont été repérées ici. Elles restent dans le dossier mais ne seront jamais transmises à la composition.' : '';
       });
     }
-    const dictee = opts.type === 'textarea' && editable ? boutonDictee(input) : null;
+    const dictee = opts.type === 'textarea' && editable ? boutonDictee(input, section + '.' + cle) : null;
+    zones.set(section + '.' + cle, input);
     return h('div', { class: 'champ' + (opts.interne ? ' interne' : '') },
       h('label', { for: i }, etiquette, opts.requis ? h('span', { class: 'requis', 'aria-hidden': 'true' }, ' *') : null, opts.requis ? h('span', { class: 'sr' }, ' (obligatoire)') : null),
       opts.aide ? h('div', { class: 'aide' }, opts.aide) : null,
@@ -304,11 +355,17 @@ export async function rendre(el, ctx, route) {
 
   function puces(section, cle, etiquette, choix, aide) {
     const v = new Set((q[section] || {})[cle] || []);
-    const relu = () => { v.clear(); for (const x of (q[section] || {})[cle] || []) v.add(x); }; // une réponse a pu arriver depuis l'affichage
     return h('fieldset', { class: 'champ', style: { border: 0, padding: 0, margin: 0 } },
       h('legend', { class: 'etiquette' }, etiquette), aide ? h('div', { class: 'aide' }, aide) : null,
       h('div', { class: 'puces' }, choix.map((c) => h('button', { type: 'button', class: 'puce', 'aria-pressed': String(v.has(c)), disabled: !editable,
-        onclick: (e) => { relu(); v.has(c) ? v.delete(c) : v.add(c); e.currentTarget.setAttribute('aria-pressed', String(v.has(c))); changer(section, cle, [...v]); } }, c))));
+        onclick: (e) => {
+          // Le geste suit ce qui est affiché, et s'applique à la réponse actuelle (d'autres choix ont pu arriver).
+          const mettre = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+          const v = new Set((q[section] || {})[cle] || []);
+          if (mettre) v.add(c); else v.delete(c);
+          e.currentTarget.setAttribute('aria-pressed', String(mettre));
+          changer(section, cle, [...v], { ajout: true });
+        } }, c))));
   }
 
   function liste(section, cle, etiquette, aide) {
@@ -325,24 +382,33 @@ export async function rendre(el, ctx, route) {
       h('span', null, etiquette, requis ? h('span', { class: 'requis' }, ' *') : null)), aide ? h('div', { class: 'aide' }, aide) : null);
   }
 
-  function boutonDictee(cible) {
+  /* La dictée survit à un nouvel affichage : elle écrit dans le champ présent à
+     l'écran, et son bouton l'arrête toujours. */
+  function boutonDictee(cible, cle) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return null;
-    let rec = null;
     const b = h('button', { type: 'button', class: 'btn btn-petit', 'aria-pressed': 'false' }, '🎙 Dicter');
+    const montrer = (active) => { b.setAttribute('aria-pressed', String(active)); b.textContent = active ? '■ Arrêter la dictée' : '🎙 Dicter'; };
+    if (dictee && dictee.cle === cle) { dictee.montrer = montrer; montrer(true); }
     b.addEventListener('click', () => {
-      if (rec) { rec.stop(); return; }
-      rec = new SR();
+      if (dictee) { const meme = dictee.cle === cle; dictee.rec.stop(); if (meme) return; }
+      const rec = new SR();
+      const moi = { rec, cle, montrer };
       rec.lang = 'fr-FR'; rec.interimResults = false; rec.continuous = true;
       rec.onresult = (e) => {
+        const zone = zones.get(cle) || cible;
         for (let j = e.resultIndex; j < e.results.length; j++) if (e.results[j].isFinal) {
-          cible.value = (cible.value ? cible.value.trimEnd() + ' ' : '') + e.results[j][0].transcript.trim();
-          cible.dispatchEvent(new Event('input'));
+          zone.value = (zone.value ? zone.value.trimEnd() + ' ' : '') + e.results[j][0].transcript.trim();
+          zone.dispatchEvent(new Event('input'));
         }
       };
-      rec.onend = () => { rec = null; b.setAttribute('aria-pressed', 'false'); b.textContent = '🎙 Dicter'; };
+      rec.onend = () => {
+        moi.montrer(false);
+        if (dictee === moi) { dictee = null; redessinerDoucement(); }
+      };
+      dictee = moi;
       rec.start();
-      b.setAttribute('aria-pressed', 'true'); b.textContent = '■ Arrêter la dictée';
+      montrer(true);
     });
     return b;
   }
@@ -464,6 +530,10 @@ export async function rendre(el, ctx, route) {
         boutonLancer = h('button', { class: 'btn btn-or', type: 'button', id: 'btn-lancer', disabled: !v.complet || !editable || !id, onclick: async () => {
           try {
             await toutEnregistrer();
+            // La famille a pu répondre depuis, ou remettre le dossier en brouillon en retirant une réponse.
+            const f = await ctx.donnees.dossier(id);
+            statut = f.dossier.status;
+            if (f.questionnaire && f.questionnaire.version !== version) { await reunir(f); await toutEnregistrer(); }
             if (statut === 'brouillon') { await ctx.donnees.changerStatut(id, 'complet'); statut = 'complet'; }
             if (q.offre.mode === 'essai') {
               await ctx.donnees.essai(id, empreinteAppareil());
@@ -507,11 +577,14 @@ export async function rendre(el, ctx, route) {
     boutonLancer = null; resteLancer = null;
     majEtapes();
     vider(corps);
+    zones.clear();
+    affiche = copier(q);
     const h2 = h('h2', { tabindex: '-1' }, h('span', { class: 'mono discret' }, etape + ' / 7 · '), t('etapes')[etape - 1]);
     corps.append(h2, ...ETAPES[etape - 1]().filter(Boolean), // un bloc absent (null) n'écrit rien
       h('div', { class: 'rangee', style: { justifyContent: 'space-between', marginTop: '1.4rem' } },
         h('button', { class: 'btn', type: 'button', disabled: etape === 1, onclick: () => { etape--; dessiner(true); } }, '← ' + t('commun.precedent')),
         etape < 7 ? h('button', { class: 'btn btn-or', type: 'button', onclick: () => { etape++; dessiner(true); } }, t('commun.suivant') + ' →') : h('span')));
+    if (dictee && !zones.has(dictee.cle)) dictee.rec.stop(); // étape suivante
     if (id) history.replaceState(null, '', '#/dossiers/' + id + '/questionnaire?etape=' + etape);
     if (focus) { h2.focus(); annoncer('Étape ' + etape + ' : ' + t('etapes')[etape - 1]); }
   }
@@ -520,9 +593,18 @@ export async function rendre(el, ctx, route) {
   dessinerConflits();
   if (id && editable) {
     // L'appareil repart de l'état réuni : un choix déjà fait n'est pas reposé.
+    if (garde && garde.donnees) await effacerConflits(id).catch(() => {}); // ancien format, repris ci-dessus
     await garderConflits();
     await garderLocal();
   }
   if (id && editable && !memes(q, base)) sauverServeur(); // saisie reprise de l'appareil
-  return () => { /* les sauvegardes en attente partent d'elles-mêmes */ };
+
+  // La file vient de partir : l'écran ouvert repart de ce que le serveur a reçu.
+  const fileEnvoyee = (e) => { if (id && e.detail.includes(String(id))) enregistrer(); };
+  window.addEventListener('melodia-file-envoyee', fileEnvoyee);
+  return () => {
+    window.removeEventListener('melodia-file-envoyee', fileEnvoyee);
+    if (dictee) dictee.rec.stop();
+    sortie = (async () => { await sauverLocal.flush(); await sauverServeur.flush(); await derniere; })().catch(() => {});
+  };
 }

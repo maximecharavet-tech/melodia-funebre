@@ -200,12 +200,14 @@ async function demarrer() {
   dessinerNav();
   window.addEventListener('hashchange', rendre);
   const viderFile = async () => {
-    const { envoyes, conflits, tardifs } = await ctx.donnees.viderFile();
-    if (envoyes) toast(envoyes + ' enregistrement(s) envoyé(s) au retour du réseau.');
+    const { envoyes, conflits, tardifs, dossiers } = await ctx.donnees.viderFile();
+    if (dossiers.length) window.dispatchEvent(new CustomEvent('melodia-file-envoyee', { detail: dossiers })); // le questionnaire ouvert se met à jour
+    if (envoyes) toast(envoyes === 1 ? 'Votre saisie en attente est enregistrée.' : envoyes + ' saisies en attente sont enregistrées.');
     if (conflits) toast('Une même réponse a été changée par la famille et par vous : ouvrez le questionnaire pour choisir.', { erreur: true });
     if (tardifs) toast('Un dossier a été commandé pendant que vous étiez hors ligne : ouvrez son questionnaire pour voir ce qui n’a pas été enregistré.', { erreur: true });
   };
   window.addEventListener('online', () => viderFile().catch(() => {}));
+  setInterval(() => viderFile().catch(() => {}), 30000); // panne du serveur, wifi sans Internet : nouvel essai
   window.addEventListener('offline', () => toast(t('commun.hors_ligne')));
   await viderFile().catch(() => {}); // console fermée hors ligne : la saisie part à la réouverture
   await rendre();

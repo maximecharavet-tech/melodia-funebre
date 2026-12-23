@@ -118,9 +118,9 @@ Mesures sur la version web, mobile :
   - Le SEO est à 66 par choix : la page porte `noindex`.
   - La bande « aube » (l'élément LCP) est peinte dès le HTML et préchargée.
 - **Tests** :
-  - 22 parcours de bout en bout (`apps/questionnaire`, `npm run e2e`), dans Chromium et, en CI, dans WebKit ;
+  - 41 parcours de bout en bout (`apps/questionnaire`, `npm run e2e`), dans Chromium et, en CI, dans WebKit ;
   - 26 tests serveur et schéma (`tests/pro/famille.test.mjs`, `tests/pro/questionnaire-web.test.mjs`) ;
-  - `npm test` : 325 tests, tous verts.
+  - `npm test` : 328 tests, tous verts.
 
 ## Deuxième relecture et texte agrandi (17/12/2026)
 
@@ -147,3 +147,16 @@ Texte agrandi (WCAG 1.4.4 et 1.4.10), mesuré de 17 à 34 px (200 %) sur 320 px 
 - **Dossier commandé pendant la saisie du conseiller** : ce qui n'est pas parti est montré à part, jamais mêlé aux réponses reçues.
 - **Console fermée hors ligne** : la saisie en attente part à la réouverture, sans attendre une coupure de réseau suivante.
 - **Première frappe perdue** : sur un téléphone lent, le titre du nouvel écran reprenait le focus au champ déjà touché. Trouvé par un essai intermittent dans WebKit (4 échecs sur 46, puis 0 sur 88 après correction).
+
+## Quatrième passe : relecture indépendante, 16 défauts (23/12/2026)
+
+Une relecture extérieure au code a reproduit 16 défauts, dont trois introduits par la passe précédente. Tous corrigés. Les 19 nouveaux parcours échouent sur l'ancien code et passent sur le nouveau, dans Chromium et WebKit.
+
+- **Règle commune : on n'écrase jamais une réponse que la personne n'a pas vue.** L'appli de la famille joint à chaque champ ce qui y était affiché (`avant`) ; le serveur garde une réponse arrivée entre-temps et nomme le champ (`differes`). L'appli montre alors les deux réponses, sous le champ et au récapitulatif, avec « Garder ma réponse » et « Prendre l'autre ». Une appli plus ancienne, sans `avant`, garde l'ancien comportement.
+- **Page fermée avant la confirmation** : une réponse déjà partie est reconnue à la réouverture ; elle n'écrase plus la correction du conseiller.
+- **Console** : un champ resté ouvert pendant une réunion ne remplace plus une réponse reçue sans être vue ; les choix en attente survivent à la file hors ligne, à un second onglet et à la commande ; « Reçu » montre la dernière réponse.
+- **Dictée** : elle continue après une réunion, son bouton l'arrête toujours, le micro se ferme en changeant d'étape.
+- **Panne du serveur, wifi sans Internet, session expirée** : la saisie attend dans la file et repart seule (toutes les 30 secondes et au retour du réseau). Un dossier neuf n'est plus perdu si son premier enregistrement échoue.
+- **Plusieurs onglets** : côté famille, un seul écrit, l'ancien le dit et propose « Continuer ici » ; côté console, chaque onglet a son entrée dans la file.
+- **Accord retiré ou réponse effacée trop tard** : montré à la famille comme toute réponse qui n'est pas partie.
+- **iPhone** : le titre de la question est annoncé même quand Safari donne le focus à la page entière. Simulé dans un navigateur, jamais essayé sur un vrai téléphone.
