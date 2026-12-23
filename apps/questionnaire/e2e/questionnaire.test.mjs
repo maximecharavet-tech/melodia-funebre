@@ -3,12 +3,12 @@
 // lien révoqué, démonstration. `npm run e2e` (dossier apps/questionnaire).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium, devices } from 'playwright';
+import * as playwright from 'playwright';
 import { demarrer as demarrerBanc } from './serveur.mjs';
 
 let navigateur;
 const aFermer = [];
-test.before(async () => { navigateur = await chromium.launch(); });
+test.before(async () => { navigateur = await playwright[process.env.NAVIGATEUR || 'chromium'].launch(); });
 test.afterEach(async () => { while (aFermer.length) await aFermer.pop()().catch(() => {}); });
 test.after(async () => { await navigateur.close(); });
 
@@ -19,7 +19,7 @@ async function demarrer() {
 }
 
 async function ouvrirPage(banc, { adresse } = {}) {
-  const ctx = await navigateur.newContext({ ...devices['iPhone 13'], locale: 'fr-FR' });
+  const ctx = await navigateur.newContext({ ...playwright.devices['iPhone 13'], locale: 'fr-FR' });
   aFermer.push(() => ctx.close());
   const page = await ctx.newPage();
   const erreurs = [];
@@ -180,7 +180,7 @@ test('démonstration : marquée comme telle, sans aucun appel au serveur', { tim
 test('web hors ligne : la page se rouvre sans réseau, réponses comprises', { timeout: 60000 }, async () => {
   const banc = await demarrer();
   const adresse = banc.url.replace('127.0.0.1', 'localhost'); // le service worker ne s'installe qu'en https ou sur localhost
-  const ctx = await navigateur.newContext({ ...devices['iPhone 13'], locale: 'fr-FR' });
+  const ctx = await navigateur.newContext({ ...playwright.devices['iPhone 13'], locale: 'fr-FR' });
   aFermer.push(() => ctx.close());
   const page = await ctx.newPage();
   await page.goto(adresse + '/q/f#' + banc.code);
@@ -207,4 +207,150 @@ test('anciens liens : /q/#code (redirigé vers /q) et /q/<code> ouvrent le dossi
   const deux = await ouvrirPage(banc, { adresse: '/q/' + banc.code });
   await deux.page.waitForSelector('.bienvenue');
   assert.equal(new URL(deux.page.url()).pathname, '/q/f', 'le code ne reste ni dans l’adresse ni dans l’historique');
+});
+
+/* ── quand une réponse ne peut pas partir ── */
+
+test('réponse refusée : signalée sous le champ, jamais renvoyée en boucle, puis montrée après la transmission', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  const { page, erreurs } = await ouvrirPage(banc);
+  await page.waitForSelector('.bienvenue');
+  // Une appli d'une autre version : la valeur arrive au vrai serveur dans une forme qu'il refuse.
+  await page.route('**/api/pro/famille', (route) => {
+    const c = route.request().postDataJSON();
+    if (c.action === 'enregistrer' && (c.touches || []).includes('vie.metier')) c.donnees.vie.metier = { forme: 'inconnue' };
+    return route.continue({ postData: JSON.stringify(c) });
+  });
+  await section(page, 'Sa vie');
+  await page.locator('input[type=text]').first().fill('Institutrice');
+  await page.waitForSelector('[data-champ="vie.metier"] .refus');
+  assert.match(await page.locator('#etat').innerText(), /Non enregistré/);
+  assert.equal(await page.locator('input[type=text]').first().inputValue(), 'Institutrice', 'la saisie reste à l’écran');
+  const n = banc.appels.filter((a) => a === 'enregistrer').length;
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await page.waitForTimeout(5000);
+  assert.equal(banc.appels.filter((a) => a === 'enregistrer').length, n, 'même réponse renvoyée en boucle');
+  // Rechargée, puis « Transmettre » : le refus est dit, puis la réponse reste visible.
+  await page.reload();
+  await page.locator('.barre .lien', { hasText: 'Récapitulatif' }).click();
+  await page.waitForSelector('.alerte.refus');
+  assert.equal(banc.prevenus.length, 0, 'transmis avant que la famille sache');
+  await page.locator('[data-transmettre]').click();
+  await page.waitForSelector('.sceau');
+  assert.match(await page.locator('.nonparties').innerText(), /Institutrice/);
+  assert.doesNotMatch(await page.locator('#etat').innerText(), /Non enregistré/, 'en-tête contradictoire avec « Merci »');
+  assert.equal(banc.prevenus.length, 1);
+  assert.deepEqual(erreurs, []);
+});
+
+test('envoi trop long (413) : dit, non renvoyé, et repris dès que la réponse change', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  const { page } = await ouvrirPage(banc);
+  await page.waitForSelector('.bienvenue');
+  let refuse = true, essais = 0;
+  await page.route('**/api/pro/famille', (route) => {
+    if (!refuse || route.request().postDataJSON().action !== 'enregistrer') return route.continue();
+    essais++;
+    return route.fulfill({ status: 413, contentType: 'application/json', body: '{"ok":false,"code":"TROP_LONG"}' });
+  });
+  await section(page, 'Sa vie');
+  await page.locator('input[type=text]').first().fill('Institutrice');
+  await page.waitForSelector('#etat[data-e="refus"]');
+  await page.waitForTimeout(5000);
+  assert.equal(essais, 1);
+  refuse = false;
+  await page.locator('input[type=text]').first().fill('Institutrice à Brest');
+  await attendre(() => (banc.reponses().vie || {}).metier === 'Institutrice à Brest');
+});
+
+test('dossier commandé pendant la saisie : lecture seule, la réponse restée ici est montrée, rien ne boucle', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  const { page } = await ouvrirPage(banc);
+  await page.waitForSelector('.bienvenue');
+  await section(page, 'Sa vie');
+  await page.locator('input[type=text]').first().fill('Institutrice');
+  banc.statut('paye');
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await page.waitForSelector('.nonparties');
+  assert.match(await titre(page), /Vos réponses/);
+  assert.match(await page.locator('.nonparties').innerText(), /Institutrice/);
+  assert.equal((banc.reponses().vie || {}).metier, undefined);
+  const n = banc.appels.length;
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await page.waitForTimeout(3000);
+  assert.equal(banc.appels.length, n);
+  await page.reload();
+  await page.waitForSelector('.nonparties');
+  assert.match(await page.locator('.nonparties').innerText(), /Institutrice/, 'perdue au rechargement');
+});
+
+test('dossier commandé au moment de transmettre : aucune transmission n’est tentée ensuite', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  const { page } = await ouvrirPage(banc);
+  await page.waitForSelector('.bienvenue');
+  await page.locator('.barre .lien', { hasText: 'Récapitulatif' }).click();
+  await page.locator('.recap-l', { hasText: 'dans la vie' }).first().click();
+  await page.locator('input[type=text]').first().fill('Institutrice');
+  banc.statut('paye');
+  await page.locator('[data-principal]').click();
+  await page.locator('[data-transmettre]').click();
+  await page.waitForSelector('.nonparties');
+  await page.waitForTimeout(1000);
+  assert.ok(!banc.appels.includes('terminer'), banc.appels.join(', '));
+  assert.equal(banc.prevenus.length, 0);
+});
+
+test('réponse arrivée d’un autre proche : le focus reste sur le choix en cours', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  const { page } = await ouvrirPage(banc);
+  await page.waitForSelector('.bienvenue');
+  await section(page, 'Sa vie');
+  const puce = page.locator('.puce').first();
+  for (let i = 0; i < 12 && !(await puce.count()); i++) { await page.locator('[data-principal]').click(); await page.waitForTimeout(500); }
+  await puce.focus();
+  await page.keyboard.press('Space');
+  const v = await puce.getAttribute('data-v');
+  await page.evaluate(() => { window.__h1 = document.querySelector('h1'); });
+  await banc.autreAppareil(['vie.metier'], { vie: { metier: 'Fleuriste' } });
+  await attendre(() => page.evaluate(() => !document.contains(window.__h1))); // l'écran a bien été réaffiché
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.v), v);
+});
+
+test('texte agrandi à 200 % : chiffres dans leurs pastilles, rien ne déborde, à 320 px', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  const { page } = await ouvrirPage(banc);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.waitForSelector('.bienvenue');
+  const mesurer = () => page.evaluate(() => {
+    const out = [];
+    const large = 320; // innerWidth s'élargit avec le débordement en émulation mobile
+    if (document.documentElement.scrollWidth > large) out.push('défilement horizontal');
+    for (const el of document.querySelectorAll('.num, .n')) {
+      const g = document.createRange(); g.selectNodeContents(el);
+      const t = g.getBoundingClientRect(), c = el.getBoundingClientRect();
+      if (t.width > c.width || t.height > c.height * 1.35 || t.left < c.left - 1 || t.right > c.right + 1) out.push(el.className + ' : chiffre hors de sa pastille');
+      if (parseFloat(getComputedStyle(el).width) < parseFloat(getComputedStyle(el).fontSize) * 1.3) out.push(el.className + ' : pastille trop petite');
+    }
+    for (const el of document.querySelectorAll('h1, h2, .btn, .lien, .etape, .etape b, .lab, .option, .puce, .barre-in')) {
+      const r = el.getBoundingClientRect();
+      if (r.width && (r.left < -1 || r.right > large + 1 || (el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).display !== 'inline'))) out.push('coupé : ' + el.textContent.slice(0, 40));
+    }
+    return out;
+  });
+  const agrandir = () => page.evaluate(() => { document.documentElement.style.fontSize = '34px'; });
+  await agrandir();
+  await page.waitForTimeout(400);
+  assert.deepEqual(await mesurer(), [], 'bienvenue');
+  // Tout le parcours, puis le récapitulatif.
+  await page.locator('.etape').first().click();
+  const defauts = [];
+  for (let i = 0; i < 60; i++) {
+    await page.waitForTimeout(350);
+    const t = await titre(page);
+    for (const d of await mesurer()) defauts.push(t + ' → ' + d);
+    if (await page.locator('[data-transmettre]').count()) break;
+    await page.locator('[data-principal]').click();
+  }
+  assert.ok(await page.locator('[data-transmettre]').count(), 'récapitulatif jamais atteint');
+  assert.deepEqual(defauts, []);
 });

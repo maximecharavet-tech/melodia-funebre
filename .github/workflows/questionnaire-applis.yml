@@ -1,18 +1,19 @@
 name: Applis questionnaire (Android, iPhone)
 
 # Construit les deux applis à partir du même code web (q/).
-# Web : parcours de bout en bout dans Chromium contre la vraie route
-# /api/pro/famille (dépôt mémoire) — hors ligne, reprise, deux appareils,
-# lien révoqué, démonstration.
+# Web : parcours de bout en bout contre les vraies routes (dépôt mémoire), dans
+# Chromium (Android) et WebKit (iPhone) — hors ligne, reprise, deux appareils,
+# réponse refusée, dossier commandé, texte à 200 %, conseiller et famille
+# en même temps.
 # Android : APK de test, téléchargeable dans les artefacts du passage.
 # iPhone : compilation pour le simulateur, sans signature (la signature et
 # l'envoi à l'App Store se font avec le compte Apple Developer, voir
 # apps/questionnaire/LISEZ-MOI.md).
 on:
   push:
-    paths: ['q/**', 'apps/questionnaire/**', 'lib/pro/famille*', 'lib/pro/routes/famille.cjs', '.github/workflows/questionnaire-applis.yml']
+    paths: ['q/**', 'apps/questionnaire/**', 'lib/pro/**', 'assets/js/pro/**', 'pro.html', 'vercel.json', 'tests/pro/aide.mjs', '.github/workflows/questionnaire-applis.yml']
   pull_request:
-    paths: ['q/**', 'apps/questionnaire/**', 'lib/pro/famille*', 'lib/pro/routes/famille.cjs', '.github/workflows/questionnaire-applis.yml']
+    paths: ['q/**', 'apps/questionnaire/**', 'lib/pro/**', 'assets/js/pro/**', 'pro.html', 'vercel.json', 'tests/pro/aide.mjs', '.github/workflows/questionnaire-applis.yml']
   workflow_dispatch:
 
 permissions:
@@ -28,9 +29,13 @@ defaults:
 
 jobs:
   web:
-    name: Web (parcours de bout en bout)
+    name: Web (parcours, ${{ matrix.navigateur }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        navigateur: [chromium, webkit]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,8 +44,10 @@ jobs:
           cache: npm
           cache-dependency-path: apps/questionnaire/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps ${{ matrix.navigateur }}
       - run: npm run e2e
+        env:
+          NAVIGATEUR: ${{ matrix.navigateur }}
 
   android:
     name: Android (APK de test)

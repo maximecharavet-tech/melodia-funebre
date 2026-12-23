@@ -14,6 +14,7 @@ import { h, titre, vider, toast, debounce, annoncer } from '../ui.js';
 import { t, prix } from '../i18n.js';
 import { lire, ecrire, effacer } from '../memoire.js';
 import { noyau } from '../noyau.js';
+import { vierge, copier, fusion3, memes, ecarts, libelle, valeurLisible } from '../fusion.js';
 
 const TRAITS = ['généreux·se', 'drôle', 'discret·e', 'courageux·se', 'tendre', 'têtu·e', 'rieur·se', 'curieux·se', 'bricoleur·se', 'voyageur·se', 'fidèle', 'solaire'];
 const INSTRUMENTS = ['piano', 'guitare', 'violon', 'violoncelle', 'cordes', 'accordéon', 'harpe', 'orgue', 'flûte', 'cornemuse', 'saxophone', 'batterie'];
@@ -22,55 +23,55 @@ const RITES = [['civil', 'Civil ou laïque'], ['catholique', 'Catholique'], ['pr
 const MOMENTS = ['Entrée', 'Recueillement', 'Hommage', 'Sortie', 'Crémation', 'Inhumation', 'Après la cérémonie'];
 const TONS = [['lumineux', 'Lumineux'], ['recueilli', 'Recueilli'], ['nostalgique', 'Nostalgique'], ['joyeux', 'Joyeux, une fête de la vie'], ['serein', 'Serein']];
 
-function vierge() {
-  return { defunt: {}, vie: { traits: [] }, musique: { energie: 35, instruments: [], instruments_eviter: [], artistes: [] }, ceremonie: {}, message: {}, consentements: {}, offre: {} };
-}
-
 export async function rendre(el, ctx, route) {
   const k = await noyau();
   let id = route.id;
   let version = 0;
   let statut = 'brouillon';
   let q = vierge();
+  let base = vierge();      // réponses du serveur telles que lues ou écrites en dernier
+  let conflits = [];        // même champ changé des deux côtés : le conseiller choisit
   const cleLocale = () => 'q-' + (id || 'nouveau-' + ctx.org);
 
   if (id) {
     const f = await ctx.donnees.dossier(id);
     statut = f.dossier.status;
-    if (f.questionnaire) { q = Object.assign(vierge(), f.questionnaire.donnees); version = f.questionnaire.version; }
+    if (f.questionnaire) { q = Object.assign(vierge(), f.questionnaire.donnees); base = copier(q); version = f.questionnaire.version; }
   }
   const local = await lire('brouillons', cleLocale()).catch(() => null);
-  let enConflit = id ? await lire('brouillons', 'conflit-' + cleLocale()).catch(() => null) : null;
-  if (local && local.q && (!version || (local.version_base === version && local.modifie > 0))) q = Object.assign(vierge(), local.q);
-  else if (local && local.q && local.modifie > 0 && version && !enConflit) {
-    // Brouillon non envoyé, écrit sur une version plus ancienne : jamais jeté en silence.
-    enConflit = { donnees: local.q, raison: 'ailleurs' };
-    await ecrire('brouillons', 'conflit-' + cleLocale(), enConflit).catch(() => {});
+  // Saisie de cet appareil pas encore au serveur (hors ligne, page quittée,
+  // console fermée) : reprise, et fusionnée si d'autres réponses sont arrivées.
+  const editable = ['brouillon', 'complet'].includes(statut);
+  let tardives = [];        // dossier déjà commandé : saisie d'ici qui n'est jamais partie
+  if (local && local.q && !id) q = Object.assign(vierge(), local.q);
+  else if (local && local.q && local.modifie > 0) reprendre(local.base || (local.version_base === version ? base : vierge()), local.q);
+  const cleConflit = () => 'conflit-' + cleLocale();
+  const garde = id ? await lire('brouillons', cleConflit()).catch(() => null) : null;
+  if (garde && garde.donnees) reprendre(garde.base || vierge(), garde.donnees);
+  if (garde && Array.isArray(garde.champs)) ajouterConflits(garde.champs);
+
+  function reprendre(depuis, saisie) {
+    const f = fusion3(depuis, saisie, q);
+    if (!editable) { // plus rien ne s'enregistre : on montre ce qui manque, sans le mêler aux réponses reçues
+      tardives = [...ecarts(f.donnees, q), ...f.conflits.map((c) => ({ section: c.section, cle: c.cle, valeur: c.mien }))];
+      return;
+    }
+    q = Object.assign(vierge(), f.donnees);
+    ajouterConflits(f.conflits);
+  }
+  function ajouterConflits(liste) {
+    for (const c of liste) {
+      conflits = conflits.filter((x) => x.section !== c.section || x.cle !== c.cle);
+      conflits.push(c);
+    }
   }
 
   let etape = Math.min(Math.max(Number(route.params.etape) || 1, 1), 7);
   let famille = localStorage.getItem('melodia_pro_famille') === '1';
   const etat = h('span', { class: 'sauvegarde', role: 'status', 'aria-live': 'polite' }, '');
-  // Saisie hors ligne refusée parce que la famille a répondu entre-temps : rien
-  // n'a été écrasé, le conseiller choisit.
-  const horsLigne = enConflit && enConflit.donnees ? h('div', { class: 'alerte info', role: 'alert' },
-    (enConflit.raison ? 'La famille a répondu pendant que vous saisissiez.' : 'Pendant que vous étiez hors ligne, la famille a répondu.')
-      + ' Vos modifications sont gardées de côté, rien n’a été écrasé. ',
-    h('button', { class: 'btn', type: 'button', onclick: async () => {
-      q = Object.assign(vierge(), enConflit.donnees);
-      await effacer('brouillons', 'conflit-' + cleLocale()).catch(() => {});
-      horsLigne.remove(); dessiner(); sauverServeur();
-    } }, 'Garder mes modifications'), ' ',
-    h('button', { class: 'btn btn-petit', type: 'button', onclick: async () => {
-      await effacer('brouillons', 'conflit-' + cleLocale()).catch(() => {});
-      horsLigne.remove();
-    } }, 'Garder les réponses de la famille')) : null;
-  const conflit = h('div', { class: 'alerte info', role: 'alert', hidden: true },
-    'De nouvelles réponses sont arrivées (la famille remplit peut-être le questionnaire en ce moment). Rien n’a été écrasé, et vos modifications sont gardées de côté : rechargez pour choisir. ',
-    h('button', { class: 'btn', type: 'button', onclick: async () => { await effacer('brouillons', cleLocale()).catch(() => {}); location.reload(); } }, 'Recharger les réponses'));
+  const choix = h('div', { class: 'alerte info', style: { marginBottom: '1.2rem' }, role: 'region', 'aria-label': 'Réponses à départager', hidden: true });
   const corps = h('div', { class: 'pile' });
   const navEtapes = h('ol', { class: 'etapes', 'aria-label': 'Étapes du questionnaire' });
-  const editable = ['brouillon', 'complet'].includes(statut);
 
   el.append(...[
     h('p', { class: 'surtitre' }, id ? 'Questionnaire' : 'Nouveau dossier'),
@@ -81,12 +82,96 @@ export async function rendre(el, ctx, route) {
         'Remplir avec la famille')),
     h('p', { class: 'discret interne' }, 'Chaque réponse est gardée au fil de la saisie. Rien n’est envoyé à la composition avant votre validation.'),
     editable ? null : h('div', { class: 'alerte info' }, 'Ce dossier est en composition : le questionnaire se consulte, il ne se modifie plus.'),
-    horsLigne, conflit, navEtapes, corps, h('div', { style: { marginTop: '1rem' } }, etat)].filter(Boolean)); // append(null) écrirait « null »
+    choix, navEtapes, corps, h('div', { style: { marginTop: '1rem' } }, etat)].filter(Boolean)); // append(null) écrirait « null »
 
   function appliquerFamille() { el.classList.toggle('mode-famille', famille); dessiner(); }
 
+  // ─── Réponses à départager ───
+  const garderConflits = () => (conflits.length
+    ? ecrire('brouillons', cleConflit(), { champs: conflits.map(({ section, cle, mien, serveur }) => ({ section, cle, mien, serveur })) })
+    : effacer('brouillons', cleConflit())).catch(() => {});
+
+  function dessinerConflits() {
+    vider(choix);
+    if (!editable) {
+      choix.hidden = !tardives.length;
+      if (!tardives.length) return;
+      choix.append(
+        h('strong', null, tardives.length === 1 ? 'Une réponse saisie ici n’a pas été enregistrée.' : tardives.length + ' réponses saisies ici n’ont pas été enregistrées.'),
+        h('p', { class: 'petit' }, 'Le dossier avait déjà été commandé.'),
+        ...tardives.map((x) => h('p', { class: 'petit' }, libelle(x.section, x.cle) + ' : ', h('b', null, valeurLisible(x.section, x.cle, x.valeur)))),
+        h('button', { type: 'button', class: 'btn btn-petit', onclick: async () => {
+          await effacer('brouillons', cleLocale()).catch(() => {});
+          await effacer('brouillons', cleConflit()).catch(() => {});
+          tardives = [];
+          dessinerConflits();
+        } }, 'J’ai noté, effacer'));
+      return;
+    }
+    choix.hidden = !conflits.length;
+    if (!conflits.length) return;
+    choix.append(
+      h('strong', null, conflits.length === 1 ? 'Une réponse a changé des deux côtés.' : conflits.length + ' réponses ont changé des deux côtés.'),
+      h('p', { class: 'petit' }, 'La famille ou un collègue l’a modifiée pendant votre saisie. Tout le reste est réuni et enregistré.'),
+      ...conflits.map((c) => h('div', { class: 'champ', role: 'group', 'aria-label': libelle(c.section, c.cle) },
+        h('div', { class: 'etiquette' }, libelle(c.section, c.cle)),
+        h('p', { class: 'petit', style: { margin: '.2rem 0' } }, 'Reçu : ', h('b', null, valeurLisible(c.section, c.cle, c.serveur))),
+        h('p', { class: 'petit', style: { margin: '.2rem 0 .6rem' } }, 'Votre saisie : ', h('b', null, valeurLisible(c.section, c.cle, c.mien))),
+        h('div', { class: 'rangee' },
+          h('button', { type: 'button', class: 'btn btn-petit', onclick: () => trancher(c, false) }, 'Garder la réponse reçue'),
+          h('button', { type: 'button', class: 'btn btn-petit', onclick: () => trancher(c, true) }, 'Garder ma saisie')))));
+  }
+
+  function trancher(c, mien) {
+    conflits = conflits.filter((x) => x !== c);
+    garderConflits();
+    if (mien) changer(c.section, c.cle, c.mien);
+    dessinerConflits();
+    dessiner();
+    annoncer(libelle(c.section, c.cle) + (mien ? ' : votre saisie est gardée.' : ' : la réponse reçue est gardée.'));
+    const suite = choix.querySelector('button') || corps.querySelector('h2');
+    if (suite) suite.focus();
+  }
+
+  /** Nouvel affichage après une fusion, jamais pendant une frappe. */
+  const SAISIE = 'textarea, select, input:not([type=radio]):not([type=checkbox])';
+  let attenteAffichage = false;
+  function redessinerDoucement() {
+    if (!corps.isConnected) return; // le conseiller est déjà sur un autre écran
+    const actif = document.activeElement;
+    if (actif && corps.contains(actif) && actif.matches(SAISIE)) {
+      if (attenteAffichage) return;
+      attenteAffichage = true;
+      actif.addEventListener('blur', () => setTimeout(() => {
+        attenteAffichage = false;
+        const suivant = document.activeElement;
+        // Champ suivant : réaffiché avant la première frappe, sinon une ancienne
+        // valeur serait complétée. Bouton : on laisse d'abord le clic aboutir.
+        if (suivant && corps.contains(suivant) && suivant.matches(SAISIE)) reafficher();
+        else setTimeout(redessinerDoucement, 250);
+      }, 0), { once: true });
+      return;
+    }
+    reafficher();
+  }
+  function reafficher() {
+    if (!corps.isConnected) return;
+    const sel = 'button, input, select, textarea, h2';
+    const actif = document.activeElement;
+    const i = actif && corps.contains(actif) ? [...corps.querySelectorAll(sel)].indexOf(actif) : -1;
+    for (const c of conflits) c.frappe = false;
+    dessiner();
+    const cible = i >= 0 ? corps.querySelectorAll(sel)[i] : null;
+    if (cible) cible.focus({ preventScroll: true });
+  }
+
   // ─── Sauvegardes ───
-  const sauverServeur = debounce(async () => {
+  let derniere = Promise.resolve();
+  /** Une sauvegarde à la fois : la suivante part de la version que la précédente a obtenue. */
+  const enregistrer = () => (derniere = derniere.then(ecrireServeur, ecrireServeur));
+  const sauverServeur = debounce(enregistrer, 2200);
+
+  async function ecrireServeur() {
     if (!editable) return;
     try {
       if (!id) {
@@ -95,31 +180,57 @@ export async function rendre(el, ctx, route) {
         const ancien = cleLocale();
         id = c.dossier.id;
         await effacer('brouillons', ancien).catch(() => {});
-        history.replaceState(null, '', '#/dossiers/' + id + '/questionnaire?etape=' + etape);
+        if (corps.isConnected) history.replaceState(null, '', '#/dossiers/' + id + '/questionnaire?etape=' + etape);
       }
       etat.textContent = t('commun.enregistrement');
-      const r = await ctx.donnees.sauverQuestionnaire(id, q, version);
-      if (r.hors_ligne) { etat.textContent = 'Gardé sur cet appareil — envoi au retour du réseau'; return; }
-      version = r.version;
-      await ecrire('brouillons', cleLocale(), { q, version_base: version, modifie: 0 });
-      etat.textContent = t('commun.enregistre') + ' · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      for (let essai = 0; essai < 4; essai++) {
+        const envoi = copier(q);
+        try {
+          const r = await ctx.donnees.sauverQuestionnaire(id, envoi, version, base);
+          if (r.hors_ligne) { etat.textContent = 'Gardé sur cet appareil — envoi au retour du réseau'; return; }
+          version = r.version;
+          base = envoi;
+          break;
+        } catch (e) {
+          if (e.code !== 'VERSION') throw e;
+          // La famille (ou un collègue) a répondu depuis la lecture : on réunit
+          // les deux, champ par champ, puis on enregistre de nouveau.
+          const f = await ctx.donnees.dossier(id);
+          const recu = Object.assign(vierge(), f.questionnaire ? f.questionnaire.donnees : {});
+          const u = fusion3(base, q, recu);
+          q = Object.assign(vierge(), u.donnees);
+          base = copier(recu);
+          version = f.questionnaire ? f.questionnaire.version : 0;
+          const enFrappe = !!document.activeElement && corps.contains(document.activeElement) && document.activeElement.matches(SAISIE);
+          ajouterConflits(u.conflits.map((c) => Object.assign(c, { frappe: enFrappe })));
+          await garderConflits();
+          dessinerConflits();
+          redessinerDoucement();
+          if (memes(q, base)) break;
+          if (essai === 3) throw e;
+        }
+      }
+      await garderLocal();
+      etat.textContent = !memes(q, base) ? '…' : t('commun.enregistre') + ' · ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       majEtapes();
       majLancer();
     } catch (e) {
-      etat.textContent = '';
-      if (e.code === 'VERSION') {
-        // La famille (ou un collègue) a enregistré depuis la lecture : on
-        // n'écrase rien. La saisie du conseiller est mise de côté tout de
-        // suite (même s'il quitte la page) ; au rechargement, il choisit.
-        await ecrire('brouillons', 'conflit-' + cleLocale(), { donnees: JSON.parse(JSON.stringify(q)), raison: 'en_ligne' }).catch(() => {});
-        conflit.hidden = false;
-        return;
-      }
+      etat.textContent = 'Gardé sur cet appareil';
       toast(e.message, { erreur: true });
     }
-  }, 2200);
+  }
 
-  const sauverLocal = debounce(() => ecrire('brouillons', cleLocale(), { q, version_base: version, modifie: Date.now() }).catch(() => {}), 400);
+  /** Avant une commande : tout est au serveur, et rien ne reste à départager. */
+  async function toutEnregistrer() {
+    await sauverServeur.flush();
+    await derniere;
+    if (!memes(q, base)) await enregistrer();
+    if (!memes(q, base)) throw new Error('Vos dernières réponses ne sont pas encore enregistrées. Vérifiez le réseau, puis réessayez.');
+    if (conflits.length) { choix.scrollIntoView({ block: 'center' }); throw new Error('Une réponse a changé des deux côtés : choisissez celle à garder avant de commander.'); }
+  }
+
+  const garderLocal = () => ecrire('brouillons', cleLocale(), { q, base, version_base: version, modifie: memes(q, base) ? 0 : Date.now() }).catch(() => {});
+  const sauverLocal = debounce(garderLocal, 400);
 
   let boutonLancer = null;
   let resteLancer = null;
@@ -131,6 +242,9 @@ export async function rendre(el, ctx, route) {
   }
 
   function changer(section, cle, valeur) {
+    const c = conflits.find((x) => x.section === section && x.cle === cle);
+    if (c && c.frappe) { c.mien = valeur; garderConflits(); dessinerConflits(); return; } // frappe en cours quand l'autre réponse est arrivée
+    if (c) { conflits = conflits.filter((x) => x !== c); garderConflits(); dessinerConflits(); } // réécrite en connaissance de cause
     q[section] = q[section] || {};
     q[section][cle] = valeur;
     sauverLocal();
@@ -190,10 +304,11 @@ export async function rendre(el, ctx, route) {
 
   function puces(section, cle, etiquette, choix, aide) {
     const v = new Set((q[section] || {})[cle] || []);
+    const relu = () => { v.clear(); for (const x of (q[section] || {})[cle] || []) v.add(x); }; // une réponse a pu arriver depuis l'affichage
     return h('fieldset', { class: 'champ', style: { border: 0, padding: 0, margin: 0 } },
       h('legend', { class: 'etiquette' }, etiquette), aide ? h('div', { class: 'aide' }, aide) : null,
       h('div', { class: 'puces' }, choix.map((c) => h('button', { type: 'button', class: 'puce', 'aria-pressed': String(v.has(c)), disabled: !editable,
-        onclick: (e) => { v.has(c) ? v.delete(c) : v.add(c); e.currentTarget.setAttribute('aria-pressed', String(v.has(c))); changer(section, cle, [...v]); } }, c))));
+        onclick: (e) => { relu(); v.has(c) ? v.delete(c) : v.add(c); e.currentTarget.setAttribute('aria-pressed', String(v.has(c))); changer(section, cle, [...v]); } }, c))));
   }
 
   function liste(section, cle, etiquette, aide) {
@@ -348,7 +463,7 @@ export async function rendre(el, ctx, route) {
       h('div', { class: 'rangee', style: { marginTop: '1rem' } },
         boutonLancer = h('button', { class: 'btn btn-or', type: 'button', id: 'btn-lancer', disabled: !v.complet || !editable || !id, onclick: async () => {
           try {
-            await sauverServeur.flush();
+            await toutEnregistrer();
             if (statut === 'brouillon') { await ctx.donnees.changerStatut(id, 'complet'); statut = 'complet'; }
             if (q.offre.mode === 'essai') {
               await ctx.donnees.essai(id, empreinteAppareil());
@@ -402,5 +517,12 @@ export async function rendre(el, ctx, route) {
   }
 
   appliquerFamille();
+  dessinerConflits();
+  if (id && editable) {
+    // L'appareil repart de l'état réuni : un choix déjà fait n'est pas reposé.
+    await garderConflits();
+    await garderLocal();
+  }
+  if (id && editable && !memes(q, base)) sauverServeur(); // saisie reprise de l'appareil
   return () => { /* les sauvegardes en attente partent d'elles-mêmes */ };
 }

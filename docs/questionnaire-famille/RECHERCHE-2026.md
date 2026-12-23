@@ -118,9 +118,9 @@ Mesures sur la version web, mobile :
   - Le SEO est à 66 par choix : la page porte `noindex`.
   - La bande « aube » (l'élément LCP) est peinte dès le HTML et préchargée.
 - **Tests** :
-  - 10 parcours de bout en bout dans Chromium (`apps/questionnaire`, `npm run e2e`) ;
+  - 21 parcours de bout en bout (`apps/questionnaire`, `npm run e2e`), dans Chromium et, en CI, dans WebKit ;
   - 26 tests serveur et schéma (`tests/pro/famille.test.mjs`, `tests/pro/questionnaire-web.test.mjs`) ;
-  - `npm test` : 319 tests, tous verts.
+  - `npm test` : 325 tests, tous verts.
 
 ## Deuxième relecture et texte agrandi (17/12/2026)
 
@@ -136,4 +136,13 @@ Une seconde relecture indépendante a relevé 11 défauts. Tous sont corrigés :
 - **Agence jamais prévenue** si le journal ou le courriel tombait : `termine_le` reprend sa valeur, le nouvel essai de l'appli prévient, avec une clé d'idempotence stable (pas de second courriel).
 - **Migration modifiée en place** : la colonne `modifie_le` est dans une nouvelle migration (`20261217_16`), additive et rejouable.
 
-Texte agrandi (WCAG 1.4.4 et 1.4.10), mesuré de 17 à 34 px (200 %) sur iPhone 13 et sur 320 px de large : aucun défilement horizontal, rien de coupé. Les rangées passent en colonne par requêtes de conteneur en rem (elles suivent la taille du texte, pas celle de l'écran). Quand la tête et la barre épinglées prendraient plus du tiers de la hauteur (texte très grand, téléphone en paysage), elles suivent la page. La racine est en `106,25 %` : la taille de police choisie dans le navigateur est respectée, et `-apple-system-body` suit Dynamic Type sur iPhone.
+Texte agrandi (WCAG 1.4.4 et 1.4.10), mesuré de 17 à 34 px (200 %) sur 320 px de large. La première mesure (17/12) était fausse : elle comparait à `innerWidth`, qui s'élargit avec le débordement en émulation mobile. Les cartes et les choix dépassaient en fait jusqu'à 89 px ; voir la section suivante. Les rangées passent en colonne par requêtes de conteneur en rem (elles suivent la taille du texte, pas celle de l'écran). Quand la tête et la barre épinglées prendraient plus du tiers de la hauteur (texte très grand, téléphone en paysage), elles suivent la page. La racine est en `106,25 %` : la taille de police choisie dans le navigateur est respectée, et `-apple-system-body` suit Dynamic Type sur iPhone.
+
+## Troisième passe : chaque correction jouée dans un navigateur (23/12/2026)
+
+- **Texte à 200 %** : colonnes de grille `minmax(0,1fr)`, césure, pastilles, icônes et barres d'énergie en rem, boutons de la barre du bas l'un sous l'autre. Un parcours mesure chaque écran du questionnaire et le récapitulatif à 320 px : chiffres dans leurs pastilles, titres, boutons et choix entiers.
+- **Aucune réponse effacée en silence** : quand une réponse ne peut pas partir (refusée, ou dossier commandé entre-temps), elle est mise de côté sur l'appareil et montrée (« Une réponse n'est pas partie »), avec un courriel déjà rédigé pour le conseiller. Un refus se lit sous le champ et dans le récapitulatif.
+- **Transmission après la commande** : l'appli ne tente plus `terminer` quand l'enregistrement vient d'apprendre que le dossier est commandé.
+- **Conseiller et famille en même temps** : fusion à trois côtés, champ par champ (`assets/js/pro/fusion.js`). Les champs différents sont réunis sans rien demander ; seul un même champ changé des deux côtés demande un choix, une seule fois. Vaut aussi hors ligne. Une commande attend que tout soit enregistré et départagé.
+- **Dossier commandé pendant la saisie du conseiller** : ce qui n'est pas parti est montré à part, jamais mêlé aux réponses reçues.
+- **Console fermée hors ligne** : la saisie en attente part à la réouverture, sans attendre une coupure de réseau suivante.

@@ -26,7 +26,7 @@ La famille de la personne disparue répond chez elle, sur son téléphone, une q
 
 ## Tester
 
-Parcours de bout en bout dans Chromium, contre la vraie route `/api/pro/famille` sur un dépôt en mémoire (aucun réseau, aucune base) : saisie, hors ligne puis retour du réseau, reprise, deux appareils, lien révoqué, démonstration, réouverture hors ligne, anciens formats de lien. Le banc imite les redirections de Vercel (`/q/` et `/q/index.html` vers `/q`). Aussi lancé par la CI (job « Web »).
+Parcours de bout en bout contre les vraies routes sur un dépôt en mémoire (aucun réseau, aucune base) : saisie, hors ligne puis retour du réseau, reprise, deux appareils, lien révoqué, démonstration, réouverture hors ligne, anciens formats de lien, réponse refusée, dossier commandé, texte à 200 % ; et, côté console (`console.test.mjs`), conseiller et famille en même temps. `NAVIGATEUR=webkit` les joue dans le moteur de l'iPhone (Chromium par défaut). Le banc imite les redirections de Vercel (`/q/` et `/q/index.html` vers `/q`). Aussi lancé par la CI, dans Chromium et WebKit (jobs « Web »).
 
 ```bash
 npm run e2e
@@ -96,7 +96,7 @@ La CI (`.github/workflows/questionnaire-applis.yml`) joue les parcours de bout e
 | `q/index.html`, `q/app.mjs`, `q/app.css`, `q/schema.mjs` | L'application (web et natif) |
 | `q/sw.js` | Réouverture hors ligne de la version web (absent des applis) |
 | `lib/pro/famille-champs.json`, `scripts/famille-champs.mjs` | Champs que la famille peut écrire, et leur type |
-| `apps/questionnaire/e2e/` | Parcours de bout en bout (Chromium) |
+| `apps/questionnaire/e2e/` | Parcours de bout en bout (Chromium, WebKit) |
 | `lib/pro/famille.cjs`, `lib/pro/routes/famille.cjs`, `api/pro/famille.js` | Codes, fusion des réponses, route publique |
 | `lib/pro/routes/dossiers.cjs` (action `lien_famille`) | Création et révocation du code par l'agence |
 | `assets/js/pro/vues/fiche.js` | Carte « Le questionnaire de la famille », code, QR, partage |

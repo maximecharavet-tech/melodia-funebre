@@ -10,6 +10,7 @@
 //            découverte sans compte et aux tests de bout en bout.
 // ═══════════════════════════════════════════════════════════════
 
+import { fusion3, vierge } from './fusion.js';
 import { lire, ecrire, tout, effacer } from './memoire.js';
 import { noyau } from './noyau.js';
 
@@ -68,33 +69,46 @@ class Api {
   dossiers(org) { return this.appel('dossiers', { query: { org_id: org } }); }
   dossier(id) { return this.appel('dossiers', { query: { id } }); }
   creerDossier(org) { return this.appel('dossiers', { methode: 'POST', corps: { action: 'creer', org_id: org } }); }
-  async sauverQuestionnaire(id, donnees, versionBase) {
+  /** `base` : réponses lues avant la saisie. Gardée ici pour réunir, jamais envoyée. */
+  async sauverQuestionnaire(id, donnees, versionBase, base) {
     const corps = { action: 'questionnaire', id, donnees, version_base: versionBase };
     if (!navigator.onLine) {
-      await ecrire('file', 'q-' + id, corps);
+      await ecrire('file', 'q-' + id, Object.assign({ base }, corps));
       return { hors_ligne: true };
     }
-    return this.appel('dossiers', { methode: 'POST', corps });
+    const r = await this.appel('dossiers', { methode: 'POST', corps });
+    await effacer('file', 'q-' + id).catch(() => {}); // ce qui attendait est compris dans cet envoi
+    return r;
   }
   /**
-   * Envoie les enregistrements faits hors ligne. Le verrou de version est
-   * gardé : si la famille a répondu entre-temps, rien n'est écrasé ; la
-   * saisie est mise de côté (« conflit-… ») et le questionnaire propose de
-   * la reprendre ou de l'abandonner.
+   * Envoie les enregistrements faits hors ligne. Si la famille a répondu
+   * entre-temps, les deux saisies sont réunies champ par champ ; un champ
+   * changé des deux côtés garde la réponse reçue, et le questionnaire demande
+   * au conseiller de choisir (« conflit-… »).
    */
   async viderFile() {
-    if (!navigator.onLine) return { envoyes: 0, conflits: 0 };
-    let envoyes = 0, conflits = 0;
+    let envoyes = 0, conflits = 0, tardifs = 0;
+    if (!navigator.onLine) return { envoyes, conflits, tardifs };
     for (const { cle, valeur } of await tout('file')) {
+      const { base, ...corps } = valeur;
       try {
-        await this.appel('dossiers', { methode: 'POST', corps: valeur });
+        let champs = [];
+        try { await this.appel('dossiers', { methode: 'POST', corps }); } catch (e) {
+          if (e.code !== 'VERSION') throw e;
+          const recu = (await this.dossier(corps.id)).questionnaire || { donnees: {}, version: 0 };
+          const u = fusion3(base || vierge(), corps.donnees, recu.donnees);
+          await this.appel('dossiers', { methode: 'POST', corps: Object.assign({}, corps, { donnees: u.donnees, version_base: recu.version }) });
+          champs = u.conflits;
+        }
+        if (champs.length) { await ecrire('brouillons', 'conflit-' + cle, { champs }); conflits++; }
         await effacer('file', cle); envoyes++;
       } catch (e) {
-        if (e.code === 'VERSION') { await ecrire('brouillons', 'conflit-' + cle, valeur); await effacer('file', cle); conflits++; }
+        // Déjà commandé : plus rien à renvoyer. Le questionnaire montre la saisie gardée sur l'appareil.
+        if (e.code === 'NON_MODIFIABLE') { await effacer('file', cle); tardifs++; }
         /* sinon : on retentera */
       }
     }
-    return { envoyes, conflits };
+    return { envoyes, conflits, tardifs };
   }
   changerStatut(id, vers) { return this.appel('dossiers', { methode: 'POST', corps: { action: 'statut', id, vers } }); }
   /** Code du questionnaire famille : créé (ou renouvelé) et montré une seule fois, ou désactivé. */
@@ -225,7 +239,7 @@ class Demo {
     await this.poser(e);
     return { version: v, validation: k.questionnaireValider(donnees) };
   }
-  async viderFile() { return { envoyes: 0, conflits: 0 }; }
+  async viderFile() { return { envoyes: 0, conflits: 0, tardifs: 0 }; }
 
   /* Démonstration : le code n'ouvre que le questionnaire de démonstration (/q/?demo=1). */
   async lienFamille(id, revoquer = false) {

@@ -1,5 +1,5 @@
-// Banc de bout en bout : sert q/ et la vraie route /api/pro/famille sur le
-// dépôt mémoire des tests. Aucun réseau, aucune base, aucun courriel.
+// Banc de bout en bout : sert q/, la console et les vraies routes
+// /api/pro/famille, /dossiers et /me sur le dépôt mémoire des tests. Aucun réseau, aucune base, aucun courriel.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,7 +10,20 @@ const { base, contexte, utilisateur, creerDossier, questionnaireComplet } = awai
 const dossiers = (await import(path.join(RACINE, 'lib/pro/routes/dossiers.cjs'))).default;
 const famille = (await import(path.join(RACINE, 'lib/pro/routes/famille.cjs'))).default;
 
+const me = (await import(path.join(RACINE, 'lib/pro/routes/me.cjs'))).default;
+const vercel = JSON.parse(fs.readFileSync(path.join(RACINE, 'vercel.json'), 'utf8'));
+/** En-têtes de vercel.json : les essais tournent sous la même CSP qu'en ligne. */
+function entetes(chemin) {
+  const h = {};
+  for (const r of vercel.headers) {
+    if (new RegExp('^' + r.source.replace(/\(\.\*\)/g, '.*').replace(/\/:[a-z]+/g, '/[^/]+') + '$').test(chemin)) for (const { key, value } of r.headers) h[key] = value;
+  }
+  delete h['Strict-Transport-Security'];
+  return h;
+}
+
 const TYPES = {
+  '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml',
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript',
   '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json'
 };
@@ -41,7 +54,27 @@ export async function demarrer() {
       res.end(JSON.stringify(out.json));
       return;
     }
+    if (u.pathname === '/api/pro/dossiers' || u.pathname === '/api/pro/me') {
+      let b = '';
+      for await (const c of req) b += c;
+      const route = u.pathname.endsWith('/me') ? me : dossiers;
+      // La base compare 1 et « 1 » ; le dépôt mémoire non.
+      const nombre = (o) => (o.id != null ? { ...o, id: Number(o.id) } : o);
+      const out = req.headers.authorization === 'Bearer jeton-a'
+        ? await route({ methode: req.method, corps: nombre(JSON.parse(b || '{}')), query: nombre(Object.fromEntries(u.searchParams)), utilisateur: agence }, ctx)
+        : { status: 401, json: { ok: false } };
+      res.writeHead(out.status, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(out.json));
+      return;
+    }
     let p = decodeURIComponent(u.pathname);
+    if (p === '/pro' || p.startsWith('/assets/') || p === '/pro.webmanifest') {
+      const f = path.join(RACINE, p === '/pro' ? 'pro.html' : p);
+      if (!f.startsWith(RACINE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, Object.assign(entetes(p), { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' }));
+      fs.createReadStream(f).pipe(res);
+      return;
+    }
     // Comme Vercel (trailingSlash: false, cleanUrls) : /q/ et /q/index.html redirigent vers /q.
     if (p === '/q/' || p === '/q/index.html') { res.writeHead(308, { Location: '/q' + u.search }); res.end(); return; }
     if (p === '/q' || p === '/q/f' || /^\/q\/[0-9A-Za-z]{5}-?[0-9A-Za-z]{5}$/.test(p)) p = '/q/index.html';
@@ -56,7 +89,9 @@ export async function demarrer() {
   const url = 'http://127.0.0.1:' + serveur.address().port;
 
   return {
-    url, code: premier.code, prevenus, appels,
+    url, id, code: premier.code, prevenus, appels,
+    /** Change le statut du dossier, comme une commande passée par l'agence. */
+    statut: (v) => { ctx.depot.tables.pro_dossiers.find((d) => d.id === id).status = v; },
     /** Dernière version des réponses dans le dossier. */
     reponses: () => (ctx.depot.tables.pro_questionnaires.filter((l) => l.dossier_id === id).at(-1) || {}).donnees || {},
     /** Écrit comme le ferait un autre appareil (un autre proche). */

@@ -199,12 +199,15 @@ async function demarrer() {
   }
   dessinerNav();
   window.addEventListener('hashchange', rendre);
-  window.addEventListener('online', async () => {
-    const { envoyes, conflits } = await ctx.donnees.viderFile();
+  const viderFile = async () => {
+    const { envoyes, conflits, tardifs } = await ctx.donnees.viderFile();
     if (envoyes) toast(envoyes + ' enregistrement(s) envoyé(s) au retour du réseau.');
-    if (conflits) toast('La famille a répondu pendant que vous étiez hors ligne : ouvrez le questionnaire pour choisir quelles réponses garder.', { erreur: true });
-  });
+    if (conflits) toast('Une même réponse a été changée par la famille et par vous : ouvrez le questionnaire pour choisir.', { erreur: true });
+    if (tardifs) toast('Un dossier a été commandé pendant que vous étiez hors ligne : ouvrez son questionnaire pour voir ce qui n’a pas été enregistré.', { erreur: true });
+  };
+  window.addEventListener('online', () => viderFile().catch(() => {}));
   window.addEventListener('offline', () => toast(t('commun.hors_ligne')));
+  await viderFile().catch(() => {}); // console fermée hors ligne : la saisie part à la réouverture
   await rendre();
   pastilles();
   serviceWorker();

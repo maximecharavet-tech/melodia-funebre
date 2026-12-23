@@ -31,7 +31,7 @@ const P = parcours(false);
 /* touches : « section.cle » → numéro de la frappe ; seuls ces champs partent au
    serveur, qui les pose un à un. Un champ non touché n'est jamais renvoyé :
    deux appareils, ou le conseiller, ne s'écrasent pas. */
-const E = { code: null, session: null, donnees: {}, touches: {}, version: 0, pos: 0, sale: false, maj: 0, termine: false, aTerminer: false, demo: false, perdu: false };
+const E = { code: null, session: null, donnees: {}, touches: {}, version: 0, pos: 0, sale: false, maj: 0, termine: false, aTerminer: false, demo: false, perdu: false, nonParties: [] };
 let vue = 'accueil';
 let retourRecap = false;
 let erreurAccueil = '';
@@ -66,8 +66,8 @@ const stock = {
     } catch { return null; }
   },
   async ecrire() {
-    const { code, session, donnees, touches, version, pos, sale, maj, termine, aTerminer, demo, perdu } = E;
-    const v = JSON.stringify({ code, session, donnees, touches, version, pos, sale, maj, termine, aTerminer, demo, perdu });
+    const { code, session, donnees, touches, version, pos, sale, maj, termine, aTerminer, demo, perdu, nonParties } = E;
+    const v = JSON.stringify({ code, session, donnees, touches, version, pos, sale, maj, termine, aTerminer, demo, perdu, nonParties });
     try { if (Reglages) await Reglages.set({ key: CLE, value: v }); else localStorage.setItem(CLE, v); } catch { /* stockage plein ou bloqué */ }
   },
   async effacer() {
@@ -173,6 +173,27 @@ function adopter(serveur) {
   return change;
 }
 
+/* Une réponse écrite ici que l'agence n'aura pas (dossier déjà commandé, ou
+   valeur refusée) n'est jamais effacée en silence : elle est mise de côté et
+   montrée, pour que la famille la dise à son conseiller. */
+function mettreDeCote(cles) {
+  for (const t of cles) {
+    if (!CHAMP[t]) continue;
+    const [sid, k] = t.split('.');
+    const sec = E.donnees[sid] || {};
+    E.nonParties = E.nonParties.filter((x) => x.t !== t);
+    if (visible(CHAMP[t], sec) && repondu(CHAMP[t], sec[k])) E.nonParties.push({ t, v: sec[k] });
+    delete E.touches[t];
+  }
+  E.sale = Object.keys(E.touches).length > 0;
+}
+/* L'agence l'a finalement (réponse du serveur perdue en route, ou saisie par le conseiller). */
+function trierNonParties(serveur) {
+  const net = (v) => JSON.stringify(typeof v === 'string' ? v.trim() : v);
+  E.nonParties = E.nonParties.filter(({ t, v }) => { const [sid, k] = t.split('.'); return net(((serveur || {})[sid] || {})[k]) !== net(v); });
+}
+const texteNonParties = () => E.nonParties.map(({ t, v }) => A(CHAMP[t].lab || CHAMP[t].cle) + ' : ' + lisible(CHAMP[t], v, E.donnees));
+
 /* Nouvel affichage sans interrompre : jamais pendant une frappe, ni le focus ni le défilement ne bougent. */
 function rafraichirDoux() {
   if (!['bienvenue', 'parcours', 'recap', 'lecture', 'merci'].includes(vue)) return;
@@ -213,16 +234,18 @@ async function envoyer({ keepalive = false } = {}) {
       const refus = Array.isArray(r.json.refuses) ? r.json.refuses.filter((k) => pris[k] != null) : [];
       for (const [k, n] of Object.entries(pris)) if (E.touches[k] === n && !refus.includes(k)) delete E.touches[k];
       E.sale = Object.keys(E.touches).length > 0;
-      if (r.json.donnees && adopter(r.json.donnees)) rafraichirDoux();
+      E.nonParties = E.nonParties.filter((x) => pris[x.t] == null || refus.includes(x.t));
+      const change = !!r.json.donnees && adopter(r.json.donnees);
+      if (!refus.length) refuses = null;
+      if (change) rafraichirDoux();
       await stock.ecrire();
       if (refus.length) {
         refuses = { champs: refus, serveur: r.json.donnees || null };
         bloque = true;
         montrerEtat('refus');
-        annoncer('Une réponse n’a pas pu être enregistrée. Modifiez-la, ou appelez votre conseiller.');
+        montrerRefus();
         return false;
       }
-      refuses = null;
       montrerEtat(E.sale ? 'local' : 'ok');
       if (E.sale) planifierEnvoi(1500);
       else if (E.aTerminer && !terminerEnCours) terminer(true);
@@ -233,8 +256,9 @@ async function envoyer({ keepalive = false } = {}) {
     if (r.status === 400 || r.status === 413) {
       // Même envoi, même refus : on attend une nouvelle modification (pas de message chaque minute).
       bloque = true;
+      refuses = { champs: [], serveur: null };
       montrerEtat('refus');
-      annoncer('Une réponse n’a pas pu être enregistrée : elle est peut-être trop longue. Raccourcissez-la, ou appelez votre conseiller.');
+      montrerRefus();
       return false;
     }
     montrerEtat('local');
@@ -245,8 +269,27 @@ async function envoyer({ keepalive = false } = {}) {
   try { return await envoiEnCours; } finally { envoiEnCours = null; }
 }
 
+/* Le refus se lit là où on est : sous le champ concerné, ou dans le récapitulatif. */
+function montrerRefus() {
+  if (!refuses) return;
+  if (vue === 'recap') { rafraichirDoux(); return; }
+  let vu = false;
+  for (const t of refuses.champs) {
+    const el = app.querySelector('[data-champ="' + t + '"]');
+    if (!el || el.querySelector('.refus')) { vu = vu || !!el; continue; }
+    el.append(h('p', { class: 'erreur refus', role: 'alert' }, 'Cette réponse n’a pas pu être enregistrée. Vous pouvez la modifier, ou la dire à votre conseiller.'));
+    vu = true;
+  }
+  if (!vu) annoncer('Une réponse n’a pas pu être enregistrée. Le récapitulatif vous montre laquelle.');
+}
+
 function modifie(...cles) {
   bloque = false;
+  if (refuses) {
+    // Une autre réponse change : le champ refusé garde son signalement.
+    refuses.champs = refuses.champs.filter((t) => !cles.includes(t));
+    for (const c of cles) { const p = app.querySelector('[data-champ="' + c + '"] .refus'); if (p) p.remove(); }
+  }
   E.maj++;
   for (const c of cles) {
     E.touches[c] = E.maj;
@@ -267,18 +310,18 @@ function relancer() {
 }
 
 /* L'agence a commandé : plus d'écriture ici. On montre ce qu'elle a reçu,
-   sans réponses locales qui ne sont jamais parties, et rien ne se relance. */
+   et à part les réponses d'ici qui n'ont pas pu partir ; rien ne se relance. */
 async function figer() {
   clearTimeout(minuterieEnvoi);
   E.session.modifiable = false;
   E.aTerminer = false;
-  E.touches = {};
-  E.sale = false;
+  mettreDeCote(Object.keys(E.touches));
   bloque = false;
   refuses = null;
+  montrerEtat('rien');
   await stock.ecrire();
-  if (vue !== 'lecture') aller('lecture');
-  ouvrir(E.code, { silencieux: true });
+  await ouvrir(E.code, { silencieux: true }); // ce que l'agence a vraiment reçu
+  if (vue !== 'lecture' && !E.perdu) aller('lecture');
 }
 
 async function ouvrir(code, { silencieux = false } = {}) {
@@ -304,10 +347,14 @@ async function lire(code, silencieux) {
       }
       gen++;
       bloque = false; refuses = null; attente409 = 1500;
-      Object.assign(E, { donnees: serveur, touches: {}, sale: false, pos: 0, aTerminer: false, version: j.version || 0 });
+      Object.assign(E, { donnees: serveur, touches: {}, sale: false, pos: 0, aTerminer: false, nonParties: [], version: j.version || 0 });
     } else if (n === envois) {
       // Lue après le dernier envoi réussi : elle peut porter ce qu'un autre a écrit.
-      change = adopter(serveur);
+      if (!j.modifiable && E.sale) { mettreDeCote(Object.keys(E.touches)); E.aTerminer = false; change = true; }
+      change = adopter(serveur) || change;
+      const avant = E.nonParties.length;
+      trierNonParties(serveur);
+      change = change || E.nonParties.length !== avant;
       E.version = Math.max(E.version || 0, j.version || 0);
     }
     E.code = code;
@@ -351,24 +398,28 @@ async function terminer(silencieux = false) {
 async function transmettre(silencieux) {
   if (bloque) {
     if (silencieux) return;
-    if (!refuses) {
-      annoncer('Une réponse est trop longue pour être enregistrée. Raccourcissez-la avant de transmettre.');
-      return;
-    }
-    // Choix explicite de transmettre : les réponses refusées reprennent la valeur
-    // que le conseiller a déjà, et on le dit.
-    for (const k of refuses.champs) delete E.touches[k];
-    if (refuses.serveur) adopter(refuses.serveur);
-    E.sale = Object.keys(E.touches).length > 0;
+    if (!refuses || !refuses.champs.length) { aller('recap'); return; } // trop long : le récapitulatif le dit
+    // Choix explicite de transmettre : le conseiller garde la réponse qu'il a,
+    // celle d'ici est mise de côté et montrée.
+    const { champs, serveur } = refuses;
+    mettreDeCote(champs);
+    if (serveur) adopter(serveur);
     bloque = false;
     refuses = null;
-    annoncer('Une réponse n’a pas pu être enregistrée : votre conseiller garde la précédente.');
+    montrerEtat('rien'); // le refus est dit par l'encadré, plus par l'en-tête
   }
   if (!silencieux) { const b = document.querySelector('[data-transmettre]'); if (b) { b.disabled = true; b.textContent = 'Transmission…'; } }
   E.aTerminer = true;
   await stock.ecrire();
   const envoye = await envoyer();
-  if (E.perdu) return;
+  if (E.perdu || !E.session || !E.session.modifiable) return; // lien révoqué, ou déjà commandé : l'écran l'a dit
+  if (bloque) {
+    // Refus découvert à l'instant : on le montre, ce n'est pas une coupure de réseau.
+    E.aTerminer = false;
+    await stock.ecrire();
+    if (!silencieux || vue === 'attente') aller('recap');
+    return;
+  }
   if (!envoye && E.sale) {
     if (!silencieux) {
       annoncer('Pas de connexion : vos réponses partiront dès le retour du réseau.');
@@ -662,7 +713,15 @@ function vParcours() {
 }
 
 let idSeq = 0;
-function champ(c, s, d, { titre, seulRadio, majConditions }) {
+function champ(c, s, d, opts) {
+  const el = dessinerChamp(c, s, d, opts);
+  const cle = s.id + '.' + c.cle;
+  el.dataset.champ = cle;
+  if (refuses && refuses.champs.includes(cle)) el.append(h('p', { class: 'erreur refus' }, 'Cette réponse n’a pas pu être enregistrée. Vous pouvez la modifier, ou la dire à votre conseiller.'));
+  return el;
+}
+
+function dessinerChamp(c, s, d, { titre, seulRadio, majConditions }) {
   const id = 'c' + (++idSeq);
   const lab = A(c.lab);
   const aide = c.aide ? h('p', { class: 'aide', id: id + '-a' }, A(c.aide)) : null;
@@ -687,7 +746,7 @@ function champ(c, s, d, { titre, seulRadio, majConditions }) {
         : [h('span', { class: 'rond', 'aria-hidden': 'true' }), h('span', {}, A(l))];
       grille.append(h('label', { class: 'option' + (d[c.cle] === v ? ' choisi' : '') }, input, ...contenu));
     });
-    if (c.type === 'energie') grille.querySelectorAll('.barres').forEach((b) => b.querySelectorAll('i').forEach((x, k) => { x.style.height = (6 + k * 4) + 'px'; }));
+    if (c.type === 'energie') grille.querySelectorAll('.barres').forEach((b) => b.querySelectorAll('i').forEach((x, k) => { x.style.height = (.35 + k * .235).toFixed(3) + 'rem'; }));
     fs.append(grille);
     if (aide) fs.append(aide);
     return fs;
@@ -757,6 +816,24 @@ function champ(c, s, d, { titre, seulRadio, majConditions }) {
   return h('div', { class: 'champ' }, h('label', { class: titre ? 'vh' : 'lab', for: id }, titre || lab), input, aide);
 }
 
+/* Réponses qui n'ont pas pu partir : montrées telles quelles, à dire au conseiller. */
+function blocNonParties() {
+  if (!E.nonParties.length) return null;
+  const n = E.nonParties.length;
+  return h('section', { class: 'recap-s nonparties', 'aria-labelledby': 'np-t' },
+    h('h2', { id: 'np-t' }, n === 1 ? 'Une réponse n’est pas partie' : n + ' réponses ne sont pas parties'),
+    h('p', { class: 'np-aide' }, 'Votre conseiller ne ' + (n === 1 ? 'l’a pas reçue : pensez à la lui dire' : 'les a pas reçues : pensez à les lui dire') + (E.session.agence.email ? ', ou à lui écrire.' : '.')),
+    E.nonParties.map(({ t, v }) => h('div', { class: 'recap-l' }, h('div', { class: 'txt' },
+      h('p', { class: 'dt' }, A(CHAMP[t].lab || CHAMP[t].cle)), h('p', { class: 'dd' }, lisible(CHAMP[t], v, E.donnees))))));
+}
+function lienEcrire(classe, texte = 'Écrire') {
+  const ag = E.session && E.session.agence || {};
+  if (!ag.email) return null;
+  const corps = E.nonParties.length ? 'Bonjour,\n\nVoici ce qui n’a pas pu être transmis dans le questionnaire ' + E.session.reference + ' :\n\n' + texteNonParties().join('\n\n') + '\n' : '';
+  const params = corps ? '?subject=' + encodeURIComponent('Questionnaire ' + E.session.reference) + '&body=' + encodeURIComponent(corps.replace(/\n/g, '\r\n')) : '';
+  return h('a', { class: classe, href: 'mailto:' + ag.email + params }, texte);
+}
+
 /* ── récapitulatif ── */
 function vRecap() {
   const lecture = vue === 'lecture';
@@ -770,7 +847,15 @@ function vRecap() {
       : h('p', { class: 'q-aide' }, 'Touchez une réponse pour la modifier.'),
     !lecture && m.length ? h('div', { class: 'alerte', role: 'note' }, icone('info'),
       h('span', {}, m.length === 1 ? 'Une réponse importante manque encore. ' : m.length + ' réponses importantes manquent encore. ',
-        'Vous pouvez les ajouter, ou transmettre ainsi : votre conseiller les complètera avec vous.')) : null
+        'Vous pouvez les ajouter, ou transmettre ainsi : votre conseiller les complètera avec vous.')) : null,
+    !lecture && refuses && bloque ? h('div', { class: 'alerte refus', role: 'alert' }, icone('info'),
+      h('span', {}, refuses.champs.length
+        ? (refuses.champs.length === 1 ? 'Une réponse n’a pas pu être enregistrée : ' : 'Des réponses n’ont pas pu être enregistrées : ')
+          + refuses.champs.filter((t) => CHAMP[t]).map((t) => '« ' + A(CHAMP[t].lab || CHAMP[t].cle) + ' »').join(', ') + (refuses.champs.length === 1
+            ? '. Vous pouvez la modifier ci-dessous, ou transmettre ainsi : elle restera affichée pour que vous la disiez à votre conseiller.'
+            : '. Vous pouvez les modifier ci-dessous, ou transmettre ainsi : elles resteront affichées pour que vous les disiez à votre conseiller.')
+        : 'Vos dernières réponses n’ont pas pu être enregistrées, sans doute parce qu’elles sont trop longues. Raccourcissez un souvenir, puis transmettez.')) : null,
+    blocNonParties()
   );
   for (const s of SECTIONS) {
     const d = E.donnees[s.id] || {};
@@ -806,7 +891,7 @@ function contactBarre() {
   const ag = E.session && E.session.agence || {};
   if (!ag.telephone && !ag.email) return null;
   return barre(
-    ag.email ? h('a', { class: 'btn', href: 'mailto:' + ag.email }, 'Écrire') : null,
+    lienEcrire('btn'),
     ag.telephone ? h('a', { class: 'btn or', href: 'tel:' + ag.telephone.replace(/[^\d+]/g, '') }, 'Appeler ' + (ag.nom && ag.nom.length < 20 ? ag.nom : 'l’agence')) : null
   );
 }
@@ -820,6 +905,7 @@ function vMerci() {
     h('h1', { class: 'q' }, 'Merci'),
     h('div', { class: 'filet', 'aria-hidden': 'true' }, h('i')),
     h('p', { class: 'q-aide' }, ag + ' a bien reçu vos réponses' + (prenom ? ' pour ' + prenom : '') + '. Votre conseiller vous recontactera si une précision est utile.'),
+    blocNonParties(), E.nonParties.length ? lienEcrire('lien', 'Écrire à mon conseiller') : null,
     h('p', { class: 'note' }, 'Vous pouvez fermer cette page. Vos réponses restent modifiables tant que la chanson n’est pas lancée.')
   ), barre(
     h('button', { class: 'btn plein', type: 'button', onclick: () => aller('recap') }, 'Relire ou modifier mes réponses')
@@ -873,7 +959,7 @@ async function oublier() {
   clearTimeout(minuterieEnvoi);
   clearTimeout(minuterieLocal);
   await stock.effacer();
-  Object.assign(E, { code: null, session: null, donnees: {}, touches: {}, version: 0, pos: 0, sale: false, maj: 0, termine: false, aTerminer: false, demo: false, perdu: false });
+  Object.assign(E, { code: null, session: null, donnees: {}, touches: {}, version: 0, pos: 0, sale: false, maj: 0, termine: false, aTerminer: false, demo: false, perdu: false, nonParties: [] });
   aller('accueil');
 }
 
@@ -955,6 +1041,7 @@ async function ouvrirDepuisLien(code) {
       if (E.sale) for (const t of Object.keys(CHAMP)) { const [sid, k] = t.split('.'); if (E.donnees[sid] && E.donnees[sid][k] !== undefined) E.touches[t] = 1; }
     }
     E.maj = Number.isFinite(E.maj) ? E.maj : 0;
+    if (!Array.isArray(E.nonParties)) E.nonParties = [];
   }
 
   if (code && (code !== E.code || E.perdu)) await ouvrir(code);

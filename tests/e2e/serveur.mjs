@@ -17,7 +17,7 @@ const vercel = JSON.parse(readFileSync(join(RACINE, 'vercel.json'), 'utf8'));
 function entetes(chemin) {
   const h = {};
   for (const r of vercel.headers) {
-    const motif = new RegExp('^' + r.source.replace(/\(\.\*\)/g, '.*').replace(/:[a-z]+/g, '[^/]+') + '$');
+    const motif = new RegExp('^' + r.source.replace(/\(\.\*\)/g, '.*').replace(/\/:[a-z]+/g, '/[^/]+') + '$');
     if (motif.test(chemin)) for (const { key, value } of r.headers) h[key] = value;
   }
   delete h['Strict-Transport-Security'];
