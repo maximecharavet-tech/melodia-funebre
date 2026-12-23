@@ -495,7 +495,11 @@ function rendre({ doux = false } = {}) {
   if (doux) return;
   window.scrollTo(0, 0);
   const titre = app.querySelector('h1');
-  if (titre) { titre.setAttribute('tabindex', '-1'); requestAnimationFrame(() => titre.focus({ preventScroll: true })); }
+  if (titre) {
+    titre.setAttribute('tabindex', '-1');
+    // Déjà dans un champ (téléphone lent, geste rapide) : le titre ne reprend pas le focus, la frappe serait perdue.
+    requestAnimationFrame(() => { if (!app.contains(document.activeElement)) titre.focus({ preventScroll: true }); });
+  }
 }
 
 function tete() {

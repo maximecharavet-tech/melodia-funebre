@@ -317,6 +317,21 @@ test('réponse arrivée d’un autre proche : le focus reste sur le choix en cou
   assert.equal(await page.evaluate(() => document.activeElement.dataset.v), v);
 });
 
+test('téléphone lent : le titre ne reprend pas le focus d’un champ déjà touché', { timeout: 60000 }, async () => {
+  const banc = await demarrer();
+  const { page } = await ouvrirPage(banc);
+  await page.waitForSelector('.bienvenue');
+  await page.waitForTimeout(500);
+  await page.evaluate(() => { const vrai = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => setTimeout(() => vrai(f), 600); });
+  await page.locator('.etape', { hasText: 'Sa vie' }).click();
+  await attendre(() => page.evaluate(() => document.activeElement.tagName === 'H1')); // sans champ touché, le titre est bien annoncé
+  await page.locator('[data-principal]').click();
+  await page.locator('input[type=text]').first().focus();
+  await page.waitForTimeout(1000);
+  await page.keyboard.type('Institutrice');
+  assert.equal(await page.locator('input[type=text]').first().inputValue(), 'Institutrice');
+});
+
 test('texte agrandi à 200 % : chiffres dans leurs pastilles, rien ne déborde, à 320 px', { timeout: 60000 }, async () => {
   const banc = await demarrer();
   const { page } = await ouvrirPage(banc);

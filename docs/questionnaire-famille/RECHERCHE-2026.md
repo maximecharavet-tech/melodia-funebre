@@ -118,7 +118,7 @@ Mesures sur la version web, mobile :
   - Le SEO est à 66 par choix : la page porte `noindex`.
   - La bande « aube » (l'élément LCP) est peinte dès le HTML et préchargée.
 - **Tests** :
-  - 21 parcours de bout en bout (`apps/questionnaire`, `npm run e2e`), dans Chromium et, en CI, dans WebKit ;
+  - 22 parcours de bout en bout (`apps/questionnaire`, `npm run e2e`), dans Chromium et, en CI, dans WebKit ;
   - 26 tests serveur et schéma (`tests/pro/famille.test.mjs`, `tests/pro/questionnaire-web.test.mjs`) ;
   - `npm test` : 325 tests, tous verts.
 
@@ -146,3 +146,4 @@ Texte agrandi (WCAG 1.4.4 et 1.4.10), mesuré de 17 à 34 px (200 %) sur 320 px 
 - **Conseiller et famille en même temps** : fusion à trois côtés, champ par champ (`assets/js/pro/fusion.js`). Les champs différents sont réunis sans rien demander ; seul un même champ changé des deux côtés demande un choix, une seule fois. Vaut aussi hors ligne. Une commande attend que tout soit enregistré et départagé.
 - **Dossier commandé pendant la saisie du conseiller** : ce qui n'est pas parti est montré à part, jamais mêlé aux réponses reçues.
 - **Console fermée hors ligne** : la saisie en attente part à la réouverture, sans attendre une coupure de réseau suivante.
+- **Première frappe perdue** : sur un téléphone lent, le titre du nouvel écran reprenait le focus au champ déjà touché. Trouvé par un essai intermittent dans WebKit (4 échecs sur 46, puis 0 sur 88 après correction).
