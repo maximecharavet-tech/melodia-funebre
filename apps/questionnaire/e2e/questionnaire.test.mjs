@@ -24,7 +24,8 @@ async function ouvrirPage(banc, { adresse } = {}) {
   const page = await ctx.newPage();
   const erreurs = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); });
+  // Safari signale, puis ignore, l'option de clavier réservée à Chrome : sans effet.
+  page.on('console', (m) => { if (m.type() === 'error' && !/"interactive-widget" not recognized/.test(m.text())) erreurs.push(m.text()); });
   page.on('dialog', (d) => d.accept());
   await page.goto(banc.url + (adresse || '/q/f#' + banc.code));
   return { ctx, page, erreurs };
@@ -193,7 +194,7 @@ test('web hors ligne : la page se rouvre sans réseau, réponses comprises', { t
   await section(page, 'Sa vie');
   await page.locator('input[type=text]').first().fill('Fleuriste');
   await page.waitForSelector('#etat.ok');
-  await ctx.setOffline(true);
+  await banc.fermer(); // vraie coupure : la simulation hors ligne de WebKit empêche toute navigation
   await page.goto(adresse + '/q/f');
   await page.waitForSelector('.bienvenue');
   assert.match(await page.locator('.etape', { hasText: 'Sa vie' }).innerText(), /Commencée/);

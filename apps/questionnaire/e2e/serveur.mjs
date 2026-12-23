@@ -98,6 +98,7 @@ export async function demarrer() {
     autreAppareil: (touches, donnees) => famille({ methode: 'POST', corps: { action: 'enregistrer', code: premier.code.replace('-', ''), touches, donnees }, query: {}, ip: '127.0.0.2' }, ctx),
     /** « Renouveler » dans la console : l'ancien code est révoqué. */
     nouveauCode,
-    fermer: () => new Promise((r) => serveur.close(r))
+    /** Coupe aussi les connexions ouvertes : pour la page, le réseau n'existe plus. */
+    fermer: () => new Promise((r) => { serveur.close(r); serveur.closeAllConnections(); })
   };
 }
